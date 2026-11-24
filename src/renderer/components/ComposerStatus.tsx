@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { computePendingRequestsCount, type Session } from '@hapi/protocol'
+import { hasForegroundWork } from '../lib/sessionActivity'
 
 export function ComposerStatus({ session, connected }: { session?: Session; connected: boolean }) {
   // Keep Web's priority: offline, pending requests, foreground work, background
@@ -13,7 +14,7 @@ export function ComposerStatus({ session, connected }: { session?: Session; conn
         ? 'offline'
         : computePendingRequestsCount(session.agentState) > 0
           ? 'attention'
-          : session.thinking
+          : hasForegroundWork(session)
             ? 'processing'
             : (session.backgroundTaskCount ?? 0) > 0
               ? 'background'

@@ -1,6 +1,7 @@
 import { ApiClient, ApiError } from '@/api/client'
 import type { Result } from '../../shared/bridge'
 import { agentCatalogApi } from './agentCatalogApi'
+import { inputTranslationApi } from './inputTranslationApi'
 
 export async function unwrap<T>(promise: Promise<Result<T>>): Promise<T> {
   const result = await promise
@@ -30,7 +31,7 @@ export function createApi(scope?: string) {
     )
     return new Blob([result.bytes as BlobPart], { type: result.mimeType })
   }
-  return Object.assign(client, agentCatalogApi(transport))
+  return Object.assign(client, agentCatalogApi(transport), inputTranslationApi(transport))
 }
 export type DesktopApi = ReturnType<typeof createApi>
 export const api = createApi()

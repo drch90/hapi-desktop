@@ -15,6 +15,22 @@ export function isNewerVersionedPatch(patchVersion: number, currentVersion: numb
     return patchVersion > currentVersion
 }
 
+/** Keep each structured value paired with its watermark, including clears. */
+export function toVersionedSessionPatch(session: Session): SessionPatch {
+    return {
+        updatedAt: session.updatedAt,
+        lastUserMessageAt: session.lastUserMessageAt,
+        contentRevision: session.contentRevision,
+        readState: session.readState,
+        metadata: { version: session.metadataVersion, value: session.metadata },
+        agentState: { version: session.agentStateVersion, value: session.agentState },
+        ...(session.todos !== undefined
+            ? { todos: { version: session.todosUpdatedAt ?? 0, value: session.todos } }
+            : {}),
+        teamState: { version: session.teamStateUpdatedAt ?? 0, value: session.teamState ?? null }
+    }
+}
+
 /**
  * True when applying `patch` to `session` would change nothing that renders.
  *
@@ -88,6 +104,7 @@ export function applySessionDetailPatch(session: Session, patch: SessionPatch): 
     if (patch.copilotAgentMode !== undefined) assign('copilotAgentMode', patch.copilotAgentMode)
     if (patch.backgroundTaskCount !== undefined) assign('backgroundTaskCount', patch.backgroundTaskCount)
     if (patch.backgroundTasks !== undefined) assign('backgroundTasks', patch.backgroundTasks)
+    if (patch.derivedToolWork !== undefined) assign('derivedToolWork', patch.derivedToolWork)
     // Version gates: dual SSE can deliver duplicates out of order.
     // Only mark changed when a strictly newer version lands —
     // otherwise keep previous object identity (no redundant render).

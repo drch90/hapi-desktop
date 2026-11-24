@@ -1,8 +1,56 @@
 # 尚未发布的更新
 
-当前源码版本号为 1.0.24，本次 HAPI v0.36.4 兼容对齐与本机打包记录见 [1.0.24 版本说明](v1.0.24.md)。此前 v0.34.6 对齐见 [1.0.23](v1.0.23.md)，数学公式与轻量升级流程见 [1.0.22](v1.0.22.md)。公开发布状态以 [GitHub Releases](https://github.com/drch90/hapi-desktop/releases) 为准。
+当前源码版本号为 1.0.25，纳入以下 v0.36.7 兼容修复，打包与验证记录见 [1.0.25 版本说明](v1.0.25.md)。此前 HAPI v0.36.4 对齐见 [1.0.24](v1.0.24.md)，v0.34.6 对齐见 [1.0.23](v1.0.23.md)，数学公式与轻量升级流程见 [1.0.22](v1.0.22.md)。公开发布状态以 [GitHub Releases](https://github.com/drch90/hapi-desktop/releases) 为准。
 
 当前消息操作栏沿用 1.0.8 的行为：用户和 Agent 消息均采用 0.5 秒隐藏缓冲，用户按钮完整位于气泡下方。下方 1.0.7 的 1 秒缓冲及 24px 用户消息间隔是历史记录，已由 1.0.8 替代。
+
+## HAPI v0.36.7 兼容修复
+
+- 接收新版会话派生工作与多任务心跳字段，修复合法 SSE 更新误触发全量同步。列表、标签和输入栏正确显示仍在执行的工作，保留原生优先插入的就绪限制。
+- 首次读取时也保留请求期间的新设置与版本化状态；重连时核实活动时间戳相同的冲突，避免旧心跳把正在处理的会话显示为空闲，或把停止的会话重新显示运行。再次进入非归档离线会话时重新确认状态。
+- 新增按会话“将输入翻译成英语”开关，读取 Hub 默认值，保存后以远端确认值为准；兼容旧 Hub，失败可刷新或重试。错误详情可用键盘滚动，窄双栏和最大字号下仍保留刷新与发送入口。
+- 翻译消息默认显示完整原文，可切换实际发送译文；复制、放大和分享使用当前所见文本，大纲与排队编辑保留原文，翻译失败明确提示原文已发送。桌面文案覆盖七种语言。
+
+来源、同步范围与保留行为见 [v0.36.7 对齐记录](../upstream-alignment.md#hapi-v0367-兼容对齐)，使用方式见 [输入翻译](../usage.md#输入翻译)。按本次授权升级为 1.0.25、本机打包并推送源码；安装包与轻量覆盖记录统一见 [版本说明](v1.0.25.md)。同级 Hub/runner 不在本次交付范围。远端已移除 Actions 构建发布工作流，当前推送源码或标签均不自动构建和公开发布；下方旧版本的工作流说明保留为历史记录。
+
+初次对齐验证结果（审查修复后的增量验证另记于下方）：
+
+- `bun run typecheck`、`bun run build` 与本次手写源码/来源 JSON 的 Prettier 检查通过；Electron 使用最终生产构建。
+- 桌面定向单元/组件测试分两组通过：下方第一组 4 个文件、111 项，第二组 7 个文件、109 项，其中翻译测试重复 10 项。修改错误提示和布局后，翻译组件 10 项再次通过；不将重复执行累加为独立覆盖。
+- `bun run test --project hapi-contract`：43 个文件、1,129 项通过。`node scripts/limit-cpu.mjs bun run --cwd vendor/hapi/shared test`：29 个文件、390 项通过。
+- Electron 共 7 个不同用例通过：新增 4 项，以及既有的队列取消确认、取消期间新草稿、系统消息与模型错误展示 3 项。覆盖真实 IPC/SSE、发送、刷新、重载、复制和放大阅读，核对 920×640、最大字号、单双栏、深浅主题和法语；保存失败时刷新/发送按钮可操作，错误详情支持键盘滚动。截图在本机 `build/upstream-v0367/`。
+- `bun run i18n:sync`：七种语言各 396 个键，无缺失。来源刷新与还原校验通过：993 个文件摘要一致，215 个补丁文件精确反向还原和正向重放。原基线与此前九份 backport 内容保持不变，13 个本次参考文件与源提交一致。
+
+桌面定向命令：
+
+```sh
+bun run test --project desktop tests/session-sync.test.ts tests/input-translation.test.tsx tests/hub.test.ts tests/state.test.ts
+bun run test --project desktop tests/input-translation.test.tsx tests/markdown.test.tsx tests/markdown-share.test.tsx tests/composer-commands.test.ts tests/message-batching.test.ts tests/navigation.test.ts tests/session-search.test.tsx
+```
+
+Electron 与来源命令：
+
+```sh
+xvfb-run -a bun run test:e2e tests/upstream-v0367.e2e.ts tests/upstream-v0364.e2e.ts tests/desktop.e2e.ts --grep 'derived work|translation settings|translated messages|editing a translated|Hub system notices|queue edit restores|queue edit keeps a draft' --max-failures=1
+xvfb-run -a bun run test:e2e tests/upstream-v0367.e2e.ts --grep 'translated messages|editing a translated' --max-failures=1
+node scripts/limit-cpu.mjs bun scripts/refresh-upstream-patch.mjs /root/workspace/hapi
+node scripts/limit-cpu.mjs bun scripts/verify-upstream.mjs
+```
+
+Electron 第一条在最终构建下通过 5 项后遇到亚像素可见比例断言失败；改为测量实际裁切量并允许 1 CSS 像素舍入误差，保留真实点击校验，第二条完成剩余 2 项。过程中修复了测试定位/滚动方式与实际的长错误提示溢出，不改动已有自动跟随行为。
+
+所有测试、构建、类型及来源检查均限制整棵进程树最多 2 CPU，重型任务串行。首次 Electron 运行因沙箱禁止 `127.0.0.1` 监听而未进入断言，获准本机监听后完成验证；来源脚本使用 Bun 执行以避免沙箱中的 Node `spawnSync git EPERM`。本次为 Linux/Xvfb 与模拟 Hub 验证，翻译响应使用受控 fixture，未调用真实翻译提供方，也未进行 Windows 实机或真实 Hub/runner 验证。
+
+审查修复后的增量验证：
+
+- 将首次读取丢失版本化更新、同活动时间戳旧心跳覆盖新工作状态纳入正式回归。`session-sync.test.ts` 增加 6 项，修复前共 15 项中 4 项失败，修复后全部通过；覆盖重复重放、核实期间的版本保留、团队清空、已读状态和相同后台任务快照不多发请求。
+- `bun run typecheck`、`bun run build` 通过。`bun run test --project desktop tests/session-sync.test.ts tests/input-translation.test.tsx tests/message-batching.test.ts`：3 个文件、35 项通过；`bun run test --project hapi-contract vendor/hapi/web/src/lib/sessionPatch.fixtures.test.ts`：54 项通过。
+- 下方 Electron 命令使用重新构建的应用，4 项全部通过：新增的首次读取设置更新、旧心跳与新轮次交错，以及原有的派生工作、翻译保存失败/等待验证。模拟 Hub 在捕获 REST 快照后阻塞响应，并确认 SSE 已通过主进程/preload 到达窗口，再释放请求。
+- 已重新执行上述来源刷新、还原/重放命令，993 个文件、215 个补丁文件通过。共享读取器与补丁投影的本地修正已登记，13 个原始参考摘要不变。其余未受影响验证沿用初次对齐结果；本次仍限制 2 CPU、重型任务串行，未增加 Windows 或真实 Hub/runner 验证。
+
+```sh
+xvfb-run -a bun run test:e2e tests/session-read.e2e.ts tests/upstream-v0367.e2e.ts --grep 'first session read|equal-clock heartbeat|derived work|translation settings' --max-failures=1
+```
 
 ## HAPI v0.36.4 兼容对齐（1.0.24）
 

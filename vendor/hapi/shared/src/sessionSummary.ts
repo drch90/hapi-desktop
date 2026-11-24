@@ -117,6 +117,8 @@ export type SessionSummary = {
      *  `pendingRequestsCount`. */
     pendingRequests: PendingRequest[]
     backgroundTaskCount: number
+    /** Hub-derived open tool work; absent on older Hubs. */
+    derivedToolWork?: boolean
     futureScheduledMessageCount: number
     /** Epoch ms of the soonest uninvoked future scheduled message, or null. */
     nextScheduledAt: number | null
@@ -307,6 +309,7 @@ export function toSessionSummary(
         pendingRequestKinds: computePendingRequestKinds(session.agentState),
         pendingRequests: computePendingRequests(session.agentState, session.updatedAt),
         backgroundTaskCount: session.backgroundTaskCount ?? 0,
+        derivedToolWork: session.derivedToolWork === true,
         futureScheduledMessageCount: 0,
         nextScheduledAt: null,
         attachedJob,

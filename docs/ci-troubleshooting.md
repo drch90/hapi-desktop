@@ -1,6 +1,6 @@
 # GitHub Actions 排错记录
 
-当前工作流已取消普通分支推送和 PR 触发，并移除自动测试，仅保留手动及版本标签的构建发布流程。本页记录旧自动测试工作流的问题；本地验证命令仍适用。
+当前仓库已移除 Actions 构建发布工作流，源码推送和版本标签不自动构建或发布。本页保留历史自动测试工作流的排错记录；本地验证命令仍适用，当前交付流程见[开发指南](development.md#源码推送与公开发布)。
 
 ## 2026-10-16：连续推送失败
 
@@ -68,7 +68,7 @@ Node.js 24.15.0、Bun 1.4.2 环境下，542 项单元/协议测试和 112 项 El
 
 先检查第一个失败步骤及其断言。日志中的 Node.js 20 弃用提示只是 action 运行时警告，未导致本次失败；项目检查使用 Node.js 24。
 
-本地 Electron 测试失败后，在 `test-results/` 查看 `error-context.md`，或在已安装依赖的仓库中打开对应的 trace。旧 Actions 工作流曾上传 `electron-test-failure` 诊断产物并保留 7 天，当前工作流不再生成该产物。
+本地 Electron 测试失败后，在 `test-results/` 查看 `error-context.md`，或在已安装依赖的仓库中打开对应的 trace。旧 Actions 工作流曾上传 `electron-test-failure` 诊断产物并保留 7 天；该工作流已移除，目前不再生成该产物。
 
 ```sh
 bun x playwright show-trace /path/to/failed-test/trace.zip

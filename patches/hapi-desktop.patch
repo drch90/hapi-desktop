@@ -5775,7 +5775,7 @@ index 36afa290aac6a229a2aea222cf01e314a6a1c203..4801a53038f7244b0215283059475440
 +    });
  });
 diff --git a/vendor/hapi/shared/src/schemas.ts b/vendor/hapi/shared/src/schemas.ts
-index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e91ee832f 100644
+index 9177c805cf86037c85eadabbbde259ed1dba6a60..a57de251bd8014bbe9c355e2fdf93965c1c1ecb2 100644
 --- a/vendor/hapi/shared/src/schemas.ts
 +++ b/vendor/hapi/shared/src/schemas.ts
 @@ -1,4 +1,5 @@
@@ -5811,7 +5811,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      forkAtMessage: z.boolean().optional(),
      rewindToMessage: z.boolean().optional()
  })
-@@ -57,22 +71,61 @@ export const MetadataSchema = z.object({
+@@ -57,22 +71,63 @@ export const MetadataSchema = z.object({
      host: z.string(),
      version: z.string().optional(),
      name: z.string().optional(),
@@ -5830,6 +5830,8 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
 +    // Hub-owned provisional title from the first user prompt. Shown only until
 +    // `name` or `summary` exists; it never blocks generated/native titles.
 +    promptTitle: z.string().optional(),
++    // Hub-owned choice; absent follows the Hub's input-translation default.
++    translateInput: z.boolean().optional(),
      machineId: z.string().optional(),
      claudeSessionId: z.string().optional(),
 +    // Earlier Claude session ids of this HAPI session (Claude rotates the id on
@@ -5873,7 +5875,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      cursorSessionId: z.string().optional(),
      cursorSessionProtocol: z.enum(['acp', 'stream-json']).optional(),
      // Drives the web `CursorMigrationBanner`:
-@@ -85,6 +138,9 @@ export const MetadataSchema = z.object({
+@@ -85,6 +140,9 @@ export const MetadataSchema = z.object({
      kimiSessionId: z.string().optional(),
      copilotSessionId: z.string().optional(),
      piSessionId: z.string().optional(),
@@ -5883,7 +5885,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      piResumeAttempt: z.object({
          state: z.enum(['resuming', 'terminating', 'quarantined']),
          machineId: z.string(),
-@@ -101,6 +157,14 @@ export const MetadataSchema = z.object({
+@@ -101,6 +159,14 @@ export const MetadataSchema = z.object({
          state: z.enum(['resuming', 'quarantined']),
          machineId: z.string(),
          startedAt: z.number(),
@@ -5898,7 +5900,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      }).optional(),
      tools: z.array(z.string()).optional(),
      slashCommands: z.array(z.string()).optional(),
-@@ -110,15 +174,38 @@ export const MetadataSchema = z.object({
+@@ -110,15 +176,38 @@ export const MetadataSchema = z.object({
      happyToolsDir: z.string().optional(),
      startedFromRunner: z.boolean().optional(),
      hostPid: z.number().optional(),
@@ -5937,7 +5939,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      // Durable in-progress state for runner-backed OpenCode /clear.
      opencodeClearOperation: OpencodeClearOperationSchema.optional(),
      preferredPermissionMode: PermissionModeSchema.optional(),
-@@ -132,6 +219,20 @@ export const MetadataSchema = z.object({
+@@ -132,6 +221,20 @@ export const MetadataSchema = z.object({
      // Native locators for historical fork/rewind (e.g. Grok prompt indexes).
      // Kept separately from the boolean UI markers above.
      conversationHistoryIndexes: z.record(z.string(), z.number().int().nonnegative()).optional(),
@@ -5958,7 +5960,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      // Codex localId → turnId mapping (durable across runner relaunches).
      conversationHistoryTurns: z.record(z.string(), z.string().min(1)).optional(),
      // Pi localId → append-only session entry id mapping. Pi entry ids are the
-@@ -152,6 +253,14 @@ export const MetadataSchema = z.object({
+@@ -152,6 +255,14 @@ export const MetadataSchema = z.object({
      }).optional(),
      // Set when native rewind succeeded but HAPI truncate/hydrate failed.
      conversationHistoryDiverged: z.boolean().optional(),
@@ -5973,7 +5975,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      worktree: WorktreeMetadataSchema.optional(),
      // Cached Pi model list — written by CLI, read by web (inactive session fallback).
      // Minimal shape: each entry must have modelId; other fields (provider, name, etc.) pass through.
-@@ -160,7 +269,33 @@ export const MetadataSchema = z.object({
+@@ -160,7 +271,33 @@ export const MetadataSchema = z.object({
      // field stores only modelId (shared across all flavors); this preserves
      // the provider so web can resolve the exact model when two providers
      // share a modelId.
@@ -6008,7 +6010,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
  })
  
  export type Metadata = z.infer<typeof MetadataSchema>
-@@ -200,6 +335,8 @@ export const AgentStateSchema = z.object({
+@@ -200,6 +337,8 @@ export const AgentStateSchema = z.object({
      controlledByUser: z.boolean().nullish(),
      // Current actionable shared Codex proposal; content remains in the transcript.
      codexPlanProposalId: z.string().nullish(),
@@ -6017,7 +6019,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      // True while the CLI is delivering a queued message into the active turn
      // (Steer). Surfaced so the web can reflect the inject in progress.
      steeringActive: z.boolean().nullish(),
-@@ -299,6 +436,7 @@ export const AttachmentMetadataSchema = z.object({
+@@ -299,6 +438,7 @@ export const AttachmentMetadataSchema = z.object({
  export type AttachmentMetadata = z.infer<typeof AttachmentMetadataSchema>
  
  export const DecryptedMessageSchema = z.object({
@@ -6025,7 +6027,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      id: z.string(),
      seq: z.number().nullable(),
      localId: z.string().nullable(),
-@@ -306,16 +444,29 @@ export const DecryptedMessageSchema = z.object({
+@@ -306,16 +446,29 @@ export const DecryptedMessageSchema = z.object({
      createdAt: z.number(),
      invokedAt: z.number().nullable().optional(),
      scheduledAt: z.number().nullable().optional(),
@@ -6058,15 +6060,17 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      hasConversationContent: z.boolean().optional(),
      id: z.string(),
      namespace: z.string(),
-@@ -335,6 +486,7 @@ export const SessionSchema = z.object({
+@@ -335,6 +488,9 @@ export const SessionSchema = z.object({
      thinkingAt: z.number(),
      activeTurnStartedAt: z.number().nullable().optional(),
      backgroundTaskCount: z.number().optional(),
 +    backgroundTasks: z.array(BackgroundTaskSchema).optional(),
++    // Hub-derived open tool work, including autonomous rounds without thinking.
++    derivedToolWork: z.boolean().optional(),
      todos: TodosSchema.optional(),
      teamState: TeamStateSchema.optional(),
      // Watermarks for structured SSE patches (PR #897). Dual EventSource
-@@ -383,7 +535,86 @@ const VersionedTeamStatePatchSchema = z.object({
+@@ -383,7 +539,88 @@ const VersionedTeamStatePatchSchema = z.object({
      value: TeamStateSchema.nullable()
  })
  
@@ -6091,6 +6095,8 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
 +    wakeOnTerminal: z.boolean().optional(),
 +    /** Optional prescription text appended to the hub wake message. */
 +    wakePrompt: z.string().max(2000).optional(),
++    /** Newest heartbeat across running jobs in the primary/list projection. */
++    latestRunningHeartbeatAt: z.number().optional(),
 +    heartbeatAt: z.number(),
 +    startedAt: z.number(),
 +    updatedAt: z.number()
@@ -6153,11 +6159,12 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
      active: z.boolean().optional(),
      thinking: z.boolean().optional(),
      activeTurnStartedAt: z.number().nullable().optional(),
-@@ -409,13 +640,18 @@ export const SessionPatchSchema = z.object({
+@@ -409,13 +646,19 @@ export const SessionPatchSchema = z.object({
      collaborationMode: CodexCollaborationModeSchema.optional(),
      copilotAgentMode: CopilotAgentModeSchema.optional(),
      backgroundTaskCount: z.number().optional(),
 +    backgroundTasks: z.array(BackgroundTaskSchema).optional(),
++    derivedToolWork: z.boolean().optional(),
      // tiann/hapi#893 (scratchlist v2). Bumped whenever any entry on the
      // session_scratchlist table mutates. Web client uses the change as a
      // trigger to refetch the entries query - the timestamp itself is the
@@ -6173,7 +6180,7 @@ index 9177c805cf86037c85eadabbbde259ed1dba6a60..92485c64ed8c7744e0191b332a284d8e
  }).strict()
  
  export type SessionPatch = z.infer<typeof SessionPatchSchema>
-@@ -606,9 +842,15 @@ export const SyncEventSchema = z.discriminatedUnion('type', [
+@@ -606,9 +849,15 @@ export const SyncEventSchema = z.discriminatedUnion('type', [
          steered: z.boolean().optional()
      }),
      SessionChangedSchema.extend({
@@ -6619,7 +6626,7 @@ index 792dcba882e928ceccf662e8b93ebf85d97e6fdd..f17dc1aa43118d6d9f2c9e10860d96cf
 +    })
  })
 diff --git a/vendor/hapi/shared/src/sessionSummary.ts b/vendor/hapi/shared/src/sessionSummary.ts
-index f2d787e6b93639e099644ca0e9f6cbc487d62e2a..c8359126792328c40d82602ef4924306c49fe0eb 100644
+index f2d787e6b93639e099644ca0e9f6cbc487d62e2a..b95641f119a4e2f6a20b7a8bd8688b34eb08ac8f 100644
 --- a/vendor/hapi/shared/src/sessionSummary.ts
 +++ b/vendor/hapi/shared/src/sessionSummary.ts
 @@ -1,12 +1,35 @@
@@ -6716,7 +6723,12 @@ index f2d787e6b93639e099644ca0e9f6cbc487d62e2a..c8359126792328c40d82602ef4924306
      pinned?: boolean
      globalPinned?: boolean
      metadata: SessionSummaryMetadata | null
-@@ -72,6 +120,13 @@ export type SessionSummary = {
+@@ -69,9 +117,18 @@ export type SessionSummary = {
+      *  `pendingRequestsCount`. */
+     pendingRequests: PendingRequest[]
+     backgroundTaskCount: number
++    /** Hub-derived open tool work; absent on older Hubs. */
++    derivedToolWork?: boolean
      futureScheduledMessageCount: number
      /** Epoch ms of the soonest uninvoked future scheduled message, or null. */
      nextScheduledAt: number | null
@@ -6730,7 +6742,7 @@ index f2d787e6b93639e099644ca0e9f6cbc487d62e2a..c8359126792328c40d82602ef4924306
      model: string | null
      modelReasoningEffort?: string | null
      effort: string | null
-@@ -155,11 +210,13 @@ const AGENT_SESSION_ID_FIELD_BY_FLAVOR: Partial<Record<AgentFlavor, keyof Metada
+@@ -155,11 +212,13 @@ const AGENT_SESSION_ID_FIELD_BY_FLAVOR: Partial<Record<AgentFlavor, keyof Metada
      gemini: 'geminiSessionId',
      opencode: 'opencodeSessionId',
      grok: 'grokSessionId',
@@ -6745,7 +6757,7 @@ index f2d787e6b93639e099644ca0e9f6cbc487d62e2a..c8359126792328c40d82602ef4924306
  }
  
  function getSummaryAgentSessionId(metadata: Metadata): string | undefined {
-@@ -183,6 +240,7 @@ function getSummaryAgentSessionId(metadata: Metadata): string | undefined {
+@@ -183,6 +242,7 @@ function getSummaryAgentSessionId(metadata: Metadata): string | undefined {
          ?? metadata.cursorSessionId
          ?? metadata.kimiSessionId
          ?? metadata.copilotSessionId
@@ -6753,7 +6765,7 @@ index f2d787e6b93639e099644ca0e9f6cbc487d62e2a..c8359126792328c40d82602ef4924306
          ?? undefined
  }
  
-@@ -192,18 +250,41 @@ export function toSessionSummaryMetadata(metadata: Metadata | null | undefined):
+@@ -192,18 +252,41 @@ export function toSessionSummaryMetadata(metadata: Metadata | null | undefined):
      }
      return {
          name: metadata.name,
@@ -6797,7 +6809,7 @@ index f2d787e6b93639e099644ca0e9f6cbc487d62e2a..c8359126792328c40d82602ef4924306
      return {
          hasConversationContent: session.hasConversationContent ?? false,
          id: session.id,
-@@ -211,6 +292,10 @@ export function toSessionSummary(session: Session): SessionSummary {
+@@ -211,6 +294,10 @@ export function toSessionSummary(session: Session): SessionSummary {
          thinking: session.thinking,
          activeAt: session.activeAt,
          updatedAt: session.updatedAt,
@@ -6808,8 +6820,11 @@ index f2d787e6b93639e099644ca0e9f6cbc487d62e2a..c8359126792328c40d82602ef4924306
          pinned: session.pinned ?? false,
          globalPinned: session.globalPinned ?? false,
          metadata: toSessionSummaryMetadata(session.metadata),
-@@ -224,6 +309,10 @@ export function toSessionSummary(session: Session): SessionSummary {
+@@ -222,8 +309,13 @@ export function toSessionSummary(session: Session): SessionSummary {
+         pendingRequestKinds: computePendingRequestKinds(session.agentState),
+         pendingRequests: computePendingRequests(session.agentState, session.updatedAt),
          backgroundTaskCount: session.backgroundTaskCount ?? 0,
++        derivedToolWork: session.derivedToolWork === true,
          futureScheduledMessageCount: 0,
          nextScheduledAt: null,
 +        attachedJob,
@@ -18223,8 +18238,117 @@ index b526b04044f53ed7b79d3bae722ecc308e74120d..225a6e86c1df36f1997a8db170c4e41a
 +    markMessagesDispatching(sessionId, dispatchingLocalIds.filter(unchanged))
 +    reconcileQueuedLocalIds(sessionId, candidateLocalIds.filter(unchanged), [...queuedLocalIds, ...indeterminateLocalIds, ...dispatchingLocalIds])
  }
+diff --git a/vendor/hapi/web/src/lib/sessionDetailRead.ts b/vendor/hapi/web/src/lib/sessionDetailRead.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..d2cd68d947b849217bb547f5e595eae12025c30b
+--- /dev/null
++++ b/vendor/hapi/web/src/lib/sessionDetailRead.ts
+@@ -0,0 +1,103 @@
++import { replaceEqualDeep, type QueryClient } from '@tanstack/react-query'
++import { mergeReadState } from '@hapi/protocol'
++import type { Session, SessionPatch } from '@/types/api'
++import { applySessionDetailPatch, toVersionedSessionPatch } from '@/lib/sessionPatch'
++
++// A fetch may begin with no detail cache, or with exactly the value a later
++// expiry reaffirms. Observe the wire event, not a change of cache identity.
++const keys = ['active', 'activeAt', 'thinking', 'thinkingAt', 'activeTurnStartedAt',
++    'backgroundTaskCount', 'backgroundTasks', 'derivedToolWork'] as const
++type LivePatch = Partial<Pick<Session, typeof keys[number]>>
++type Observations = Map<typeof keys[number], { at?: number; fields: LivePatch }>
++type Observer = (patch: SessionPatch | Session) => void
++const pending = new WeakMap<QueryClient, Map<string, Set<Observer>>>()
++
++// A cold query cannot apply a partial payload to a missing Session. Retain
++// only the newest value per field until its first complete snapshot arrives.
++function retainVersionedFields(target: SessionPatch, incoming: SessionPatch | Session): void {
++    const patch = 'id' in incoming ? toVersionedSessionPatch(incoming) : incoming
++    const retain = <K extends 'metadata' | 'agentState' | 'todos' | 'teamState'>(key: K) => {
++        const value = patch[key]
++        const previous = target[key]
++        if (value !== undefined && (previous === undefined || value.version > previous.version)) {
++            target[key] = value
++        }
++    }
++    retain('metadata')
++    retain('agentState')
++    retain('todos')
++    retain('teamState')
++    for (const key of ['updatedAt', 'lastUserMessageAt', 'contentRevision'] as const) {
++        const value = patch[key]
++        if (value !== undefined) target[key] = Math.max(target[key] ?? value, value)
++    }
++    target.readState = mergeReadState(target.readState, patch.readState)
++}
++
++function reconcileLiveness(snapshot: Session, seen: Observations): Session {
++    if (!seen.size) return snapshot
++    const session = { ...snapshot }
++    for (const [key, { at, fields }] of seen) {
++        // A presence clock does not order queued turns or derived work.
++        // Equal-clock conflicts already triggered verification; prefer that
++        // snapshot if replay repeats, with the existing stop-wins exception.
++        if (at !== undefined && at > snapshot.activeAt) Object.assign(session, fields)
++        else if (at === snapshot.activeAt && key === 'active' && fields.active === false) session.active = false
++    }
++    // Work updates cannot reopen an expired session without a fresh connect.
++    if (!session.active && !snapshot.active) return { ...snapshot, activeAt: session.activeAt }
++    if (!session.active) {
++        session.thinking = false
++        session.activeTurnStartedAt = null
++        session.backgroundTaskCount = 0
++        session.backgroundTasks = []
++        session.derivedToolWork = false
++    }
++    return session
++}
++
++export function observeSessionDetail(client: QueryClient, id: string, patch: SessionPatch | Session): void {
++    pending.get(client)?.get(id)?.forEach(observe => observe(patch))
++}
++
++export async function readSessionWithLiveUpdates<T extends { session: Session }>(client: QueryClient, id: string, read: () => Promise<T>): Promise<T> {
++    const sessions = pending.get(client) ?? new Map<string, Set<Observer>>()
++    pending.set(client, sessions)
++    const observers = sessions.get(id) ?? new Set<Observer>()
++    sessions.set(id, observers)
++    // Bounded to one observation per field, even across a very slow request.
++    const seen: Observations = new Map()
++    const versioned: SessionPatch = {}
++    const observe: Observer = patch => {
++        retainVersionedFields(versioned, patch)
++        const live: LivePatch = patch
++        for (const key of keys) {
++            const value = live[key]
++            if (value === undefined) continue
++            const at = patch.activeAt
++            const previous = seen.get(key)?.at
++            if (at !== undefined && previous !== undefined && at < previous) continue
++            seen.set(key, { at, fields: { [key]: value } })
++        }
++    }
++    observers.add(observe)
++    try {
++        let result = await read()
++        // Verify any ambiguous activity field once. SSE decoding creates new
++        // array identities, so equal task contents are not a conflict.
++        const conflict = [...seen].some(([key, observation]) =>
++            (observation.at === undefined || observation.at === result.session.activeAt)
++            && replaceEqualDeep(result.session[key], observation.fields[key]) !== result.session[key])
++        if (conflict) {
++            seen.clear()
++            result = await read()
++        }
++        const session = reconcileLiveness(result.session, seen)
++        // Versioned fields remain valid across verification and use their own
++        // watermarks, independently of presence or detail-cache availability.
++        return { ...result, session: applySessionDetailPatch(session, versioned) ?? session }
++    } finally {
++        observers.delete(observe)
++        if (!observers.size) sessions.delete(id)
++    }
++}
 diff --git a/vendor/hapi/web/src/lib/sessionPatch.ts b/vendor/hapi/web/src/lib/sessionPatch.ts
-index 8e22c14b21db90feb0ed549e2924ed527e0432b5..e0712a911bc5bcd4d1b399e4e691ac9008a6f89f 100644
+index 8e22c14b21db90feb0ed549e2924ed527e0432b5..a49b43d7b0ea85dbce48d96eb83e6d3c89b33d8f 100644
 --- a/vendor/hapi/web/src/lib/sessionPatch.ts
 +++ b/vendor/hapi/web/src/lib/sessionPatch.ts
 @@ -1,3 +1,4 @@
@@ -18232,7 +18356,30 @@ index 8e22c14b21db90feb0ed549e2924ed527e0432b5..e0712a911bc5bcd4d1b399e4e691ac90
  import type { Session, SessionPatch } from '@/types/api'
  
  // Pure session-patch application logic, extracted from useSSE.ts so the rules
-@@ -62,6 +63,8 @@ export function applySessionDetailPatch(session: Session, patch: SessionPatch):
+@@ -14,6 +15,22 @@ export function isNewerVersionedPatch(patchVersion: number, currentVersion: numb
+     return patchVersion > currentVersion
+ }
+ 
++/** Keep each structured value paired with its watermark, including clears. */
++export function toVersionedSessionPatch(session: Session): SessionPatch {
++    return {
++        updatedAt: session.updatedAt,
++        lastUserMessageAt: session.lastUserMessageAt,
++        contentRevision: session.contentRevision,
++        readState: session.readState,
++        metadata: { version: session.metadataVersion, value: session.metadata },
++        agentState: { version: session.agentStateVersion, value: session.agentState },
++        ...(session.todos !== undefined
++            ? { todos: { version: session.todosUpdatedAt ?? 0, value: session.todos } }
++            : {}),
++        teamState: { version: session.teamStateUpdatedAt ?? 0, value: session.teamState ?? null }
++    }
++}
++
+ /**
+  * True when applying `patch` to `session` would change nothing that renders.
+  *
+@@ -62,6 +79,8 @@ export function applySessionDetailPatch(session: Session, patch: SessionPatch):
              changed = true
          }
      }
@@ -18241,7 +18388,7 @@ index 8e22c14b21db90feb0ed549e2924ed527e0432b5..e0712a911bc5bcd4d1b399e4e691ac90
      if (patch.active !== undefined) assign('active', patch.active)
      if (patch.thinking !== undefined) assign('thinking', patch.thinking)
      if (patch.activeAt !== undefined) assign('activeAt', patch.activeAt)
-@@ -71,6 +74,9 @@ export function applySessionDetailPatch(session: Session, patch: SessionPatch):
+@@ -71,6 +90,9 @@ export function applySessionDetailPatch(session: Session, patch: SessionPatch):
          const nextUpdatedAt = Math.max(nextSession.updatedAt, patch.updatedAt)
          assign('updatedAt', nextUpdatedAt)
      }
@@ -18251,11 +18398,12 @@ index 8e22c14b21db90feb0ed549e2924ed527e0432b5..e0712a911bc5bcd4d1b399e4e691ac90
      if (patch.model !== undefined) assign('model', patch.model)
      if (patch.modelReasoningEffort !== undefined) assign('modelReasoningEffort', patch.modelReasoningEffort)
      if (patch.effort !== undefined) assign('effort', patch.effort)
-@@ -81,6 +87,7 @@ export function applySessionDetailPatch(session: Session, patch: SessionPatch):
+@@ -81,6 +103,8 @@ export function applySessionDetailPatch(session: Session, patch: SessionPatch):
      if (patch.collaborationMode !== undefined) assign('collaborationMode', patch.collaborationMode)
      if (patch.copilotAgentMode !== undefined) assign('copilotAgentMode', patch.copilotAgentMode)
      if (patch.backgroundTaskCount !== undefined) assign('backgroundTaskCount', patch.backgroundTaskCount)
 +    if (patch.backgroundTasks !== undefined) assign('backgroundTasks', patch.backgroundTasks)
++    if (patch.derivedToolWork !== undefined) assign('derivedToolWork', patch.derivedToolWork)
      // Version gates: dual SSE can deliver duplicates out of order.
      // Only mark changed when a strictly newer version lands —
      // otherwise keep previous object identity (no redundant render).

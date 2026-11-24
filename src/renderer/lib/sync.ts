@@ -9,6 +9,7 @@ import {
   toSessionSummaryMetadata,
 } from '@hapi/protocol'
 import { applySessionDetailPatch } from '@/lib/sessionPatch'
+import { observeSessionDetail } from '@/lib/sessionDetailRead'
 import {
   clearMessageWindow,
   ingestIncomingMessages,
@@ -138,6 +139,7 @@ export function applyDesktopEvent(event: DesktopEvent) {
     refreshSessions()
     void queries.invalidateQueries({ queryKey: ['desktop-scratchlist'] })
     void queries.invalidateQueries({ queryKey: ['usage-summary'] })
+    void queries.invalidateQueries({ queryKey: ['input-translation'] })
     void queries.invalidateQueries({ queryKey: machinesKey })
     for (const id of opened.keys()) {
       void queries.invalidateQueries({ queryKey: sessionKey(id) })
@@ -204,6 +206,7 @@ export function applyDesktopEvent(event: DesktopEvent) {
       const full = SessionSchema.safeParse(data.data)
       const patch = SessionPatchSchema.safeParse(data.data)
       if (full.success) {
+        observeSessionDetail(queries, id, full.data)
         refreshSessions()
         queries.setQueryData<Session>(sessionKey(id), (previous) => {
           if (!previous) return full.data
@@ -238,6 +241,7 @@ export function applyDesktopEvent(event: DesktopEvent) {
           ),
         )
       } else if (patch.success) {
+        observeSessionDetail(queries, id, patch.data)
         refreshSessions()
         const p = patch.data
         queries.setQueryData<Session>(sessionKey(id), (previous) =>
@@ -249,6 +253,7 @@ export function applyDesktopEvent(event: DesktopEvent) {
             const next = { ...row }
             if (p.active !== undefined) next.active = p.active
             if (p.thinking !== undefined) next.thinking = p.thinking
+            if (p.derivedToolWork !== undefined) next.derivedToolWork = p.derivedToolWork
             if (p.backgroundTaskCount !== undefined) next.backgroundTaskCount = p.backgroundTaskCount
             if (p.model !== undefined) next.model = p.model
             if (p.attachedJob && p.attachedJob.version > (row.attachedJobUpdatedAt ?? 0)) {

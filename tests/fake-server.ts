@@ -1,6 +1,7 @@
 import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { AgentConfigFixture } from './fixtures/agent-config'
+import { InputTranslationFixture } from './fixtures/input-translation'
 import type { Session, DecryptedMessage, SyncEvent, MachineHealth } from '@hapi/protocol/schemas'
 import {
   CURRENT_MACHINE_CAPABILITIES,
@@ -72,6 +73,7 @@ export function fixtureCodexEvent(
 
 export class FixtureHub {
   agentConfig = new AgentConfigFixture()
+  inputTranslation = new InputTranslationFixture()
   sessions = new Map([
     ['design', fixtureSession('design', '桌面工作台 · 界面与交互', 'codex')],
     ['review', fixtureSession('review', '审查连接与恢复流程', 'claude')],
@@ -147,6 +149,8 @@ export class FixtureHub {
   historyGate: Promise<void> | null = null
   failHistory = false
   messagePageRequests: { sessionId: string; beforeSeq: number | null; afterSeq: number | null }[] = []
+  sessionReadGates = new Map<string, Promise<void>>()
+  sessionReadRequests: string[] = []
   steerOutcome: 'steered' | 'failed' | 'invoked' | 'indeterminate' | 'pending' = 'steered'
   emitQueueEvents = true
   commandEvents = false
@@ -294,6 +298,17 @@ export class FixtureHub {
       return
     }
     if (await this.agentConfig.handle(url, reply, this.hermesAvailable)) return
+    if (
+      await this.inputTranslation.handle({
+        path,
+        method: request.method ?? 'GET',
+        body,
+        sessions: this.sessions,
+        emit: (event) => this.emit(event),
+        reply,
+      })
+    )
+      return
     if (path.endsWith('/hermes-models')) {
       this.hermesModelRequests.push({
         path,
@@ -454,6 +469,13 @@ export class FixtureHub {
       return
     }
     if (!action) {
+      if (request.method === 'GET') {
+        const snapshot = structuredClone(session)
+        this.sessionReadRequests.push(id)
+        await this.sessionReadGates.get(id)
+        reply({ session: snapshot })
+        return
+      }
       if (request.method === 'DELETE') {
         if (session.active || this.failDelete) {
           reply({ error: 'Cannot delete session' }, 409)
@@ -839,6 +861,7 @@ export class FixtureHub {
           return
         }
         const pendingSteer = body.deliveryMode === 'steer' && this.steerOutcome === 'pending'
+        const translated = this.inputTranslation.message(session, String(body.text))
         const message = {
           ...fixtureMessage(
             `sent-${Date.now()}`,
@@ -848,8 +871,8 @@ export class FixtureHub {
           ),
           content: {
             role: 'user',
-            content: { type: 'text', text: String(body.text), ...(attachments ? { attachments } : {}) },
-            meta: { deliveryMode: body.deliveryMode === 'steer' ? 'steer' : 'queue' },
+            content: { type: 'text', text: translated.text, ...(attachments ? { attachments } : {}) },
+            meta: { deliveryMode: body.deliveryMode === 'steer' ? 'steer' : 'queue', ...translated.meta },
           },
           localId: String(body.localId),
           invokedAt:

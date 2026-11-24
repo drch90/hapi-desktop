@@ -17,6 +17,8 @@ import { reconcileQueuedStateAfterConnect } from '@/lib/queued-state-reconciliat
 import { createApi, errorKey } from '../lib/api'
 import { beginQueueEdit, saveQueueEdit, queueEditEpoch } from '../lib/queueEdit'
 import { isComposerCommand, type CommandContext } from '../lib/composerCommands'
+import { unwrapRoleWrappedRecordEnvelope } from '@hapi/protocol/messages'
+import { originalUserText } from '../lib/inputTranslation'
 
 // Reuse HAPI's previews, ordering and mutation contracts without binding the
 // desktop composer to assistant-ui's draft/schedule runtime.
@@ -91,6 +93,10 @@ export function QueuedMessages({
           <ul className="queue-list">
             {queued.map((message) => {
               const preview = getQueuedMessagePreview(message)
+              const text = originalUserText(
+                preview.text,
+                unwrapRoleWrappedRecordEnvelope(message.content)?.meta,
+              )
               const dispatching = message.deliveryState === 'dispatching' || message.deliveryPending === true
               const canOperate =
                 !disabled &&
@@ -99,11 +105,11 @@ export function QueuedMessages({
               const uncertain = message.deliveryState === 'indeterminate' && !dispatching
               const waitingForCompaction =
                 uncertain && compactionPendingMessageIds?.includes(message.localId ?? message.id) === true
-              const canInsert = canSteer && !isComposerCommand(preview.text, commandContext)
+              const canInsert = canSteer && !isComposerCommand(text, commandContext)
               return (
                 <li className="queue-item" key={message.localId ?? message.id}>
                   <div className="queue-preview">
-                    <div className="queue-text">{preview.text || preview.attachmentNames.join(', ')}</div>
+                    <div className="queue-text">{text || preview.attachmentNames.join(', ')}</div>
                     {preview.text && preview.attachmentNames.length > 0 && (
                       <div className="small muted">{preview.attachmentNames.join(', ')}</div>
                     )}

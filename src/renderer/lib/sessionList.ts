@@ -1,6 +1,7 @@
 import type { SessionSummary } from '@hapi/protocol'
 import { buildSessionSearchScoreIndex, compareSessionsBySearchRelevance } from '@/lib/sessionListSearch'
 import type { Settings } from '../../shared/bridge'
+import { hasForegroundWork } from './sessionActivity'
 
 const pathCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
@@ -26,7 +27,9 @@ export function sessionWorkspaceKey(session: Pick<SessionSummary, 'metadata'>): 
 export function sessionSectionKey(session: SessionSummary): string {
   if (session.globalPinned) return 'global-pinned'
   if (!session.active) return 'history'
-  return session.thinking || session.pendingRequestsCount > 0 || (session.backgroundTaskCount ?? 0) > 0
+  return hasForegroundWork(session) ||
+    session.pendingRequestsCount > 0 ||
+    (session.backgroundTaskCount ?? 0) > 0
     ? 'thinking'
     : 'active'
 }

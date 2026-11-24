@@ -31,6 +31,8 @@ Hub → runner / CLI
 | 发送、重复发送、送达不明 | [outbox.ts](../src/renderer/lib/outbox.ts)、[SendRecoveryNotice.tsx](../src/renderer/components/SendRecoveryNotice.tsx)、[recovery.ts](../src/renderer/lib/recovery.ts)、[Chat.tsx](../src/renderer/components/Chat.tsx) | `state.test.ts`、`send-recovery.test.ts`、`send-recovery.e2e.ts` |
 | `/` 开头文本、命令补全与优先插入 | [composerCommands.ts](../src/renderer/lib/composerCommands.ts)、[useComposerSuggestions.ts](../src/renderer/lib/useComposerSuggestions.ts)、[Chat.tsx](../src/renderer/components/Chat.tsx) | `composer-commands.test.ts`、命令/优先插入 Electron 用例 |
 | 排队、编辑、暂存与附件 | [queueEdit.ts](../src/renderer/lib/queueEdit.ts)、[composerPark.ts](../src/renderer/lib/composerPark.ts)、[useAttachments.ts](../src/renderer/lib/useAttachments.ts)、对应具名组件 | `composer-park.test.ts`、`alignment.e2e.ts`、队列/附件 Electron 用例 |
+| 会话状态回退、派生工作展示 | [sessionRead.ts](../src/renderer/lib/sessionRead.ts)、[sync.ts](../src/renderer/lib/sync.ts)、[sessionActivity.ts](../src/renderer/lib/sessionActivity.ts)、共享 [sessionDetailRead.ts](../vendor/hapi/web/src/lib/sessionDetailRead.ts) | `session-sync.test.ts`、`session-read.e2e.ts`、`hub.test.ts`、`upstream-v0367.e2e.ts` |
+| 输入翻译、原文与译文切换 | [useInputTranslation.ts](../src/renderer/lib/useInputTranslation.ts)、[inputTranslationApi.ts](../src/renderer/lib/inputTranslationApi.ts)、[InputTranslationControl.tsx](../src/renderer/components/InputTranslationControl.tsx)、[TextMessage.tsx](../src/renderer/components/TextMessage.tsx) | `input-translation.test.tsx`、`upstream-v0367.e2e.ts` |
 | 历史短、滚动补载、阅读位置跳动 | [useTranscriptNavigation.ts](../src/renderer/lib/useTranscriptNavigation.ts)、[useTranscriptHistoryLoader.ts](../src/renderer/lib/useTranscriptHistoryLoader.ts)、[message-window-store.ts](../vendor/hapi/web/src/lib/message-window-store.ts) | `transcript-history.test.tsx`、`transcript-history.e2e.ts`、共享历史测试 |
 | 执行记录折叠与文章分组 | [article-transcript.ts](../src/renderer/lib/article-transcript.ts)、[Chat.tsx](../src/renderer/components/Chat.tsx) | `article-transcript.test.ts`、工具组 Electron 用例 |
 | 原文、Markdown、代码、长文 | [Markdown.tsx](../src/renderer/components/Markdown.tsx)、[remark-user-text.ts](../src/renderer/lib/remark-user-text.ts)、[LongMarkdown.tsx](../src/renderer/components/LongMarkdown.tsx)、[VirtualTextContent.tsx](../src/renderer/components/VirtualTextContent.tsx) | `markdown*.test.tsx`、`large-content.test.tsx`、相关 Electron 用例 |
@@ -75,4 +77,4 @@ Hub → runner / CLI
 - 根文件保留共同约束，目录文件只记录该模块的特有规则，避免复制出互相矛盾的版本。
 - 调整目录、公共 API、构建或验证方式时，同一次交付同步维护文档；命令以受版本控制的配置为准。
 - 不同模型都按同样的模块边界、数据契约和验证要求执行。能力或环境不足时明确具体缺口，不能通过扩大改动范围或降低检查要求补偿。
-- 本仓库的 [Actions 流程](../.github/workflows/desktop.yml) 仅由手动运行或版本标签触发版本检查、打包及发布；普通分支推送与 PR 不触发，也不再自动执行测试。本地仍按根规范检查类型、来源、受影响的单元/协议及 Electron 行为，`AGENTS.md` 不会自行开启分支保护或替代人工审阅与目标平台验证。
+- 本仓库已移除 Actions 构建发布工作流；源码推送、PR 和版本标签均不自动构建或发布。按[开发指南](development.md#源码推送与公开发布)在本地检查类型、来源、受影响的单元/协议及 Electron 行为，完成打包归档；`AGENTS.md` 不会自行开启分支保护或替代人工审阅与目标平台验证。

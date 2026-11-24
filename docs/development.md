@@ -51,7 +51,7 @@ node scripts/limit-cpu.mjs bun run --cwd ../hapi build:single-exe
 bun run package:win
 ```
 
-打包后的暂存路径为 `build/HAPI-Desktop-1.0.24-win-x64-setup.exe`，完成下方校验后保留归档路径 `build/v1.0.24/HAPI-Desktop-1.0.24-win-x64-setup.exe` 并自动清理暂存副本。版本取自 `package.json`。Linux 打包使用 electron-builder 26.15.3 的跨平台 NSIS uninstaller reader；升级 builder 时需重新验证该适配。可用 `HAPI_ELECTRON_DIST` 指向经过校验的 Electron Windows zip。当前未配置代码签名或自动更新。
+打包后的暂存路径为 `build/HAPI-Desktop-1.0.25-win-x64-setup.exe`，完成下方校验后保留归档路径 `build/v1.0.25/HAPI-Desktop-1.0.25-win-x64-setup.exe` 并自动清理暂存副本。版本取自 `package.json`。Linux 打包使用 electron-builder 26.15.3 的跨平台 NSIS uninstaller reader；升级 builder 时需重新验证该适配。可用 `HAPI_ELECTRON_DIST` 指向经过校验的 Electron Windows zip。当前未配置代码签名或自动更新。
 
 需要归档并验证安装包时，安装 7-Zip 并保证 `7z` 在 PATH 中；使用 [安装包校验脚本](../scripts/verify-package.mjs) 按以下顺序执行。版本取自 `package.json`，记录摘要时若文件已存在会停止，避免覆盖旧证据。
 
@@ -67,10 +67,10 @@ node scripts/limit-cpu.mjs node scripts/verify-package.mjs verify
 
 ## 轻量覆盖升级
 
-能兼容已有安装的新版本默认同时交付轻量 ZIP，包含应用资源、版本与摘要、升级／恢复脚本和说明。完整安装包验证通过后生成，例如本次从 1.0.23 升至 1.0.24：
+能兼容已有安装的新版本默认同时交付轻量 ZIP，包含应用资源、版本与摘要、升级／恢复脚本和说明。完整安装包验证通过后生成，例如本次从 1.0.24 升至 1.0.25：
 
 ```sh
-bun run package:overlay --from 1.0.23
+bun run package:overlay --from 1.0.24
 ```
 
 [生成脚本](../scripts/overlay/package.mjs) 从两份已验证安装包提取文件，要求 Electron 版本、可执行代码与 `app.asar` 之外的文件完全兼容，并检查 ASAR 校验策略。仅 PE 版本和 ASAR 摘要等资源可不同；脚本不会关闭校验。条件不满足时使用完整安装包。新资源逐项与已测试的 `out/` 核对；连续使用轻量包时，保留并验证原始可执行程序的兼容身份。
@@ -91,7 +91,7 @@ node scripts/limit-cpu.mjs node --test scripts/overlay/*.test.mjs scripts/cleanu
 
 轻量包验证成功后也自动运行同一清理流程，独立保留最新两份已验证轻量 ZIP，清理更早的轻量 ZIP。即使相应完整安装包已被清理，轻量包仍按自身校验记录识别；当前轻量包损坏时停止清理，未知或损坏的历史轻量包保留并报告原因。
 
-所有版本的说明、SHA-256、源码摘要、补丁、日志、覆盖基础关系和验证记录继续保留；删除清单与执行结果写入 `build/cleanup-reports/`。更早版本说明中的本机产物路径属于历史记录，其二进制可能已按保留规则清理。本次产物位置与摘要见 [1.0.24 安装包记录](release-notes/v1.0.24.md#本机安装包)。
+所有版本的说明、SHA-256、源码摘要、补丁、日志、覆盖基础关系和验证记录继续保留；删除清单与执行结果写入 `build/cleanup-reports/`。更早版本说明中的本机产物路径属于历史记录，其二进制可能已按保留规则清理。本次产物位置与摘要见 [1.0.25 安装包记录](release-notes/v1.0.25.md#本机安装包)。
 
 补做清理可以先预览，再执行：
 
@@ -102,39 +102,28 @@ bun run cleanup:build --apply
 
 脚本仅清理能确认来源的 `build/` 产物，不跟随目录或文件链接。校验失败或未知的构建、失败诊断目录、`out/`、`node_modules/`、`build/tool-cache/`、`release/` 发布准备文件、源码及 Agent 工作树均保留。已有安装包的输入摘要不随工程脚本修改而重写；补做清理按归档自身的校验记录核对，不要求重新打包。
 
-## 自动构建与公开发布
+## 源码推送与公开发布
 
-[Desktop Build and Release](https://github.com/drch90/hapi-desktop/actions/workflows/desktop.yml) 仅在手动运行或推送 `v*` 标签时执行版本信息检查与 Windows x64 打包。普通分支推送和 PR 不触发 Actions；工作流已移除自动测试步骤，本地仍须按改动范围完成类型、单元和 Electron 验证。Actions 构建产物保留 14 天，下载需要 GitHub 登录；正式发布文件在 Releases 公开下载。
+当前仓库已移除 `.github/workflows/desktop.yml`。普通分支、PR 和版本标签均不再触发该工作流；构建、类型检查、单元和 Electron 验证按本指南在本地完成。公开发布状态以 [Releases](https://github.com/drch90/hapi-desktop/releases) 为准。
 
-当前源码使用 1.0.24 版本号，对齐 HAPI v0.36.4 的必要兼容行为，沿用可验证、可回退的轻量覆盖交付与历史包清理流程。本次本机安装包与覆盖包的位置、校验及 SHA-256 见版本说明。获取 Actions 构建时仍需核对对应提交；公开发布状态以 Releases 为准。更新客户端后生效。
+当前源码使用 1.0.25 版本号，对齐 HAPI v0.36.7 的必要兼容行为，沿用可验证、可回退的轻量覆盖交付与历史包清理流程。本次本机安装包与覆盖包的位置、校验及 SHA-256 见 [版本说明](release-notes/v1.0.25.md)。更新客户端后生效。
 
-本地 Electron 界面测试失败时，`test-results/` 保留 Playwright trace 和失败页面上下文。旧自动测试工作流的失败原因、复现方法及修复说明见 [CI 排错记录](ci-troubleshooting.md)。
+本地 Electron 界面测试失败时，`test-results/` 保留 Playwright trace 和失败页面上下文。历史自动测试工作流的排错说明见 [CI 排错记录](ci-troubleshooting.md)。
 
-维护者发布新版本的步骤：
+维护者交付新版本的步骤：
 
 1. 更新 `package.json` 的版本、相关文档中的版本示例，并添加 `docs/release-notes/v<版本>.md` 更新说明。
-2. 完成适用的本地验证，提交并推送到 `main`；需要先检查 Windows 构建时，手动运行上述工作流。
-3. 创建与 `package.json` 一致的标签并推送，例如当前版本：
+2. 按上方流程记录打包输入、生成安装包和记录输出，在同一构建上完成适用验证，再校验归档及生成兼容的轻量包。
+3. 核对源码、产物和摘要，按授权提交并推送源码。公开发布另需明确授权、与已验证源码一致的版本标签及 Release 文件；推送标签本身不会构建或上传安装包。
+
+可在本地检查版本信息；已有完整安装包验证归档后，再准备公开发布文件：
 
 ```sh
-git tag -a v1.0.24 -m "HAPI Desktop 1.0.24"
-git push origin v1.0.24
-```
-
-推送 `v*` 标签会检查版本信息并构建，校验标签、版本及更新说明后，将安装包和 SHA-256 文件上传到 Release 草稿；文件上传成功才公开发布。`v1.0.24-rc.1` 这样的版本自动标为预发布。工作流使用 GitHub 提供的 `GITHUB_TOKEN`，只有发布任务拥有仓库写权限，无需添加个人访问令牌。
-
-标签与版本不一致、缺少更新说明或打包失败时不会公开发布；测试需在发布前本地完成。上传失败时可重跑工作流完成草稿；已公开 Release 的文件不会被重跑覆盖，修改发布内容应使用新版本号和新标签。安装包对应的源码由 GitHub 按标签提供。
-
-可在本地检查发布信息和准备文件：
-
-```sh
-node scripts/limit-cpu.mjs node --test scripts/release.test.mjs scripts/cleanup-builds.test.mjs
 node scripts/release.mjs check
-bun run package:win
 node scripts/release.mjs prepare
 ```
 
-准备后的安装包、校验文件和更新说明位于被 Git 忽略的 `release/` 目录。若暂存安装包已自动清理，`release.mjs prepare` 会从当前版本归档读取并核对 SHA-256，继续生成发布文件。
+准备后的安装包、校验文件和更新说明位于被 Git 忽略的 `release/` 目录。若暂存安装包已自动清理，`release.mjs prepare` 会从当前版本归档读取并核对 SHA-256。该命令只准备本地文件，上传和公开发布需另行执行。发布前核对版本标签、源码和包的摘要，并先将安装包、轻量包及其校验文件上传到 Release 草稿；文件齐全后再公开，安装包对应的源码由 GitHub 按标签提供。
 
 ## 仓库内容与敏感信息
 

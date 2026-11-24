@@ -104,6 +104,7 @@ const allowed: Record<string, RegExp[]> = {
   GET: [
     /^\/health$/,
     /^\/api\/usage\/summary$/,
+    /^\/api\/(features|hub-settings)$/,
     /^\/api\/(sessions|machines)$/,
     new RegExp(`^${session}$`),
     new RegExp(`^${session}/scratchlist$`),
@@ -193,6 +194,14 @@ export const hubRequestSchema = z
       if (request.method === 'PUT' && new RegExp(`^${session}/scratchlist/[^/?#]+$`).test(url.pathname))
         ScratchlistEntryUpdateRequestSchema.parse(request.body)
       if (request.method === 'GET' && request.body !== undefined) throw new Error()
+      if (
+        request.method === 'PATCH' &&
+        new RegExp(`^${session}$`).test(url.pathname) &&
+        typeof request.body === 'object' &&
+        request.body !== null &&
+        'translateInput' in request.body
+      )
+        z.object({ translateInput: z.boolean() }).strict().parse(request.body)
       if (request.method === 'POST' && new RegExp(`^${session}/(scratchlist/)?upload$`).test(url.pathname)) {
         const body = uploadBodySchema.parse(request.body)
         const base64 = body.content

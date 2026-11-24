@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { AttachmentMetadataSchema } from '@hapi/protocol/schemas'
 import type { DecryptedMessage } from '@/types/api'
 import { normalizeDecryptedMessage } from '@/chat/normalize'
+import { originalUserText } from './inputTranslation'
 import { mergeRecoveryQueues, readRecoveryQueue, updateRecoveryQueue, writeRecoveryQueue } from './recovery'
 const schema = z.object({
   messageId: z.string(),
@@ -70,7 +71,7 @@ export function beginQueueEdit(
   const value: QueueEdit = {
     messageId: message.id,
     localId: message.localId ?? message.id,
-    text: content?.text ?? '',
+    text: originalUserText(content?.text ?? '', normalized?.meta),
     draftText,
     draftRevision,
     attachments: (content?.attachments ?? []).map(({ previewUrl: _preview, ...item }) => item),

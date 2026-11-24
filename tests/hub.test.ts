@@ -342,6 +342,34 @@ describe('Hub API authentication and delivery', () => {
 })
 
 describe('global SSE recovery', () => {
+  it('accepts v0.36.7 work and multi-job updates without requesting a global resync', async () => {
+    const { fake, events } = await connected()
+    const before = events.filter((event) => event.type === 'resync').length
+    const data = {
+      derivedToolWork: true,
+      attachedJob: {
+        version: 3,
+        value: {
+          key: 'build',
+          label: 'Build',
+          status: 'running',
+          startedAt: 1,
+          updatedAt: 2,
+          heartbeatAt: 2,
+          latestRunningHeartbeatAt: 3,
+        },
+      },
+    }
+    fake.frame({ type: 'session-updated', sessionId: 's', data }, 'cursor-work')
+    await vi.waitFor(() =>
+      expect(events).toContainEqual({
+        type: 'sync',
+        event: { type: 'session-updated', sessionId: 's', data },
+        replay: false,
+      }),
+    )
+    expect(events.filter((event) => event.type === 'resync')).toHaveLength(before)
+  })
   it('keeps the cursor across no-id heartbeats and requests replay on reconnect', async () => {
     const { fake, hub, events } = await connected()
     fake.frame({ type: 'session-removed', sessionId: 'old' }, 'cursor-7')

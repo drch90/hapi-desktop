@@ -35,6 +35,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { forgetQueueEdit } from './lib/queueEdit'
 import { selectSessionList, sessionGroupKey } from './lib/sessionList'
+import { hasForegroundWork } from './lib/sessionActivity'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { classifySessionAttention } from '@/lib/sessionAttention'
 import {
@@ -959,11 +960,12 @@ function Workbench({
                   >
                     {group.sessions.map((row) => {
                       const unread = unreadIds.has(row.id)
+                      const foregroundWork = hasForegroundWork(row)
                       const status = !row.active
                         ? 'history'
                         : row.pendingRequestsCount
                           ? 'pending'
-                          : row.thinking
+                          : foregroundWork
                             ? 'thinking'
                             : row.backgroundTaskCount
                               ? 'background'
@@ -994,7 +996,7 @@ function Workbench({
                             <CheckCircle2 size={14} className="session-ready-icon" aria-hidden="true" />
                           ) : (
                             <span
-                              className={`status-dot ${row.pendingRequestsCount ? 'pending' : row.thinking ? 'thinking' : row.active ? 'online' : ''}`}
+                              className={`status-dot ${row.pendingRequestsCount ? 'pending' : foregroundWork ? 'thinking' : row.active ? 'online' : ''}`}
                             />
                           )}
                           <span className="session-copy">

@@ -19,6 +19,7 @@ import type { SessionSummary } from '@hapi/protocol'
 import { getSessionTitle } from '@/lib/sessionTitle'
 import { useAnchoredMenu } from '@/hooks/useAnchoredMenu'
 import type { PaneId, Workspace, WorkspaceAction } from '../lib/workspace'
+import { hasForegroundWork } from '../lib/sessionActivity'
 
 function tabActivity(session: SessionSummary | undefined, connected: boolean) {
   // Match the composer: cached work cannot override connectivity or a request.
@@ -26,7 +27,7 @@ function tabActivity(session: SessionSummary | undefined, connected: boolean) {
   if (!session) return 'loading'
   if (!session.active) return 'offline'
   if (session.pendingRequestsCount > 0) return 'pending'
-  if (session.thinking) return 'processing'
+  if (hasForegroundWork(session)) return 'processing'
   if ((session.backgroundTaskCount ?? 0) > 0) return 'background'
   return 'idle'
 }

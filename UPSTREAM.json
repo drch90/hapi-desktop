@@ -36,7 +36,10 @@
     "Align native Antigravity Auto/Plan permissions, runtime-gated steering and streamed prose while preserving native approval reply IDs and historical messages",
     "Align Antigravity builtin commands and native context fixtures; keep recognized commands and native aliases queued in desktop composer and queue controls",
     "Align HAPI v0.34.6 receipt and gap-recovery contracts, additive session/job patches, question cancellation, OpenCode tool presentation and Copilot/Kimi effort discovery while preserving desktop state, labels and layout",
-    "Align HAPI v0.36.4 additive metadata, question limits and presentation, round statistics, OpenCode default effort and DSH runtime effort; distinguish system notices and render Cursor model error events while retaining desktop IPC, draft safety, history windows and article layout"
+    "Align HAPI v0.36.4 additive metadata, question limits and presentation, round statistics, OpenCode default effort and DSH runtime effort; distinguish system notices and render Cursor model error events while retaining desktop IPC, draft safety, history windows and article layout",
+    "Backport v0.36.7 derived work, multi-job heartbeat and session translation metadata without loosening strict event validation",
+    "Extend live-aware session reads with equal-clock activity verification and bounded versioned patch retention before the first snapshot; retain newer cached values",
+    "Account-scoped translation controls and original-text message, outline and queued-edit adapters"
   ],
   "notice": "HAPI includes work derived from Happy (https://github.com/slopus/happy). Preserve original notices.",
   "backports": [
@@ -375,6 +378,26 @@
         "web/src/lib/codexStatusLabels.ts": "2aeb835dce679e1f87258b7aa8c418c904f7086e7263da31624b12cedda49d6b",
         "web/src/lib/locales/en.ts": "6371eefd68b42af8c51f57e591ada3e604d91b997a10c9e5e705dad6efb49d6a",
         "web/src/lib/locales/zh-CN.ts": "fe5676b7a00819c878f539908f538f7a9b386ab9d385dd019d329b71e0c03980"
+      }
+    },
+    {
+      "repository": "https://github.com/drch90/hapi",
+      "baseCommit": "78a2297c77258f57578b9429a87bb15c317df93e",
+      "state": "Selected committed compatibility references from local HAPI v0.36.7. All 13 reference hashes record this commit; unrelated concurrent working-tree edits are excluded. Backports add derivedToolWork, multi-job latestRunningHeartbeatAt, translateInput metadata and the shared sessionDetailRead helper. Local review fixes extend sessionDetailRead to verify equal-clock activity conflicts and retain the highest versioned fields across cold reads and verification, and add the reusable toVersionedSessionPatch projection in sessionPatch. These local corrections are recorded in the desktop patch; the reference hashes remain unchanged. Desktop adapters also retain newer cached payloads, show derived activity without broadening native steering, read translation availability and Hub defaults through scoped IPC, and save only confirmed per-session choices. Translated user messages default to the original text, including copy, expanded reading, sharing, outlines and queued editing; translation failures retain the original. Existing history windows, memory-only caching, delivery recovery, article layout and strict IPC validation are retained. PR awareness, fork previews, Hub-wide settings writes and companion Hub/runner deployment remain separate integrations.",
+      "files": {
+        "hub/src/sync/messageService.ts": "c05750ccd47c198378bf7a477300c052c5ec7fdffaf767dd2d898c9429ff61b9",
+        "hub/src/web/routes/features.ts": "c434186a788ae456f82db0e50bac3655424dfa824440dd62cf8dcaff07a95d53",
+        "hub/src/web/routes/hubSettings.ts": "fad78971991a52fb2fb4bbbf9cc4628787778b0ec27ffae9cb2f4d76f51e1926",
+        "hub/src/web/routes/sessions.ts": "c51395932538584963d5d9209ba87f58fb02263d75bcb4e93c6bdafd0732ec12",
+        "shared/src/apiTypes.ts": "d3f64b74a44905d12a5579d2af67bdbad91f7341c860a255079efe5259ca497f",
+        "shared/src/schemas.ts": "a90a009ed432e04a6e7b6bba3abb689f24352c86cf702e9a621844bdbc88f57a",
+        "shared/src/sessionSummary.ts": "d0faa6040d394db721ec447603bb96a3aac79d485a2fabbf000701133f4b9851",
+        "web/src/api/client.ts": "5122d37f5359a4fd1cc56d559fef88d3af301d82b41e9959d4d6c2fd06061baa",
+        "web/src/components/AssistantChat/messages/UserMessage.tsx": "2078c6af57de3a2d49117cb8ce69af1312c6fbda64423aad320c45fe7989810a",
+        "web/src/hooks/queries/useSession.ts": "3b4720fb8e68f1fce6fa9ca9236b5dc546e53e7c261b3838a7b367bd9ed59dde",
+        "web/src/hooks/useSessionInputTranslation.ts": "03f6955826f14e0307c5c0015f7d1d7a3f6fe7d773329ead4b3401e154f9adb0",
+        "web/src/lib/sessionDetailRead.ts": "a3f43d43dc7e1b0e92f73330a13cca4ec8d64e78164c2299a07ec6201a86cce4",
+        "web/src/lib/sessionPatch.ts": "6ad657b26bf7fd0308fabc086929d6eadd8dc50f6633c18f5216bf5036a05be8"
       }
     }
   ]

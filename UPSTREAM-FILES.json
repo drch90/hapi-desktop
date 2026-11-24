@@ -653,7 +653,7 @@
   },
   "shared/src/schemas.ts": {
     "upstream": "c80ba6f753616ca27123d58f21cc5bcc15d4d71cd6d1ce794ceabb37052fadc5",
-    "vendored": "e32e281f7614aa4b5fc889194ab12bbd3934cdf5f9791b7b59d78591b50518fd"
+    "vendored": "652be589b534ee7c10626996fafe90b822127873beb30be49b6be9884a4d5a05"
   },
   "shared/src/scratchlistAttachments.ts": {
     "upstream": "05e5dd361a3eccf01aa575e10801da261975fd42d7c45e0a870a539c861463cf",
@@ -705,7 +705,7 @@
   },
   "shared/src/sessionSummary.ts": {
     "upstream": "e91071fc7e6a9eb01b03205a0caf0eda50d39db8bc7bd6b57e78aa96749c6e8b",
-    "vendored": "e9d5725678bf84c84c7ccb3a794a87390f6f8c551689a9b8c5b374e19432c1ab"
+    "vendored": "ff620b345fd91993b9f7b6b9c3d848e965481b8de04defa36431ccedd6bb3566"
   },
   "shared/src/settingsFileLock.test.ts": {
     "upstream": "0d07b65ba1c9df66a70387acaa954036fe49466bdafed8bbeaa9668a8fb0ab9b",
@@ -3451,6 +3451,10 @@
     "upstream": "57bdd0b259f6b86c21a35c37dc74a3a2e211a9c117298d15b2c77399870d3973",
     "vendored": "57bdd0b259f6b86c21a35c37dc74a3a2e211a9c117298d15b2c77399870d3973"
   },
+  "web/src/lib/sessionDetailRead.ts": {
+    "upstream": null,
+    "vendored": "eea4c3433c7738d2987381647f42996d32c7bf096c8eb4feeff04cd51c6e5973"
+  },
   "web/src/lib/sessionExport/download.test.ts": {
     "upstream": "3913609844d92b5cd283b5d4e1461a52a9097fabda4134fd73d1ec0d30cadc0d",
     "vendored": "3913609844d92b5cd283b5d4e1461a52a9097fabda4134fd73d1ec0d30cadc0d"
@@ -3521,7 +3525,7 @@
   },
   "web/src/lib/sessionPatch.ts": {
     "upstream": "a8c288016f4c692bb95a3c3997bfc91d655c1bc12ad22b5e0ace90e5377a33e7",
-    "vendored": "ef36af48697b1b1f4df96c4bebac748094c6507999e4e52f31c3e07946191da7"
+    "vendored": "2d4aebd1dcd3b78447e95e83fc93f06310924e80b0ab907e0cb032f34c3d5773"
   },
   "web/src/lib/sessionReference.test.ts": {
     "upstream": "7518b24ec1c038232ac8ea8a8697978a7f08cedbae8deaf37416c640552274d4",

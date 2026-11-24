@@ -24,7 +24,7 @@ import {
   Maximize2,
   Minimize2,
 } from 'lucide-react'
-import { SessionSchema, type Session } from '@hapi/protocol/schemas'
+import type { Session } from '@hapi/protocol/schemas'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ApiError } from '@/api/client'
@@ -32,7 +32,6 @@ import { finalizeMigratedScratchlistParkCleanup } from '@/lib/scratchlistAttachm
 import { RenameSessionDialog } from '@/components/RenameSessionDialog'
 import { ToolCard } from '@/components/ToolCard/ToolCard'
 import { ToolGroupCard } from '@/components/ToolCard/ToolGroupCard'
-import { MessageAttachments } from '@/components/AssistantChat/messages/MessageAttachments'
 import { useTranslation as useHapiTranslation } from '@/lib/use-translation'
 import { HappyChatProvider } from '@/components/AssistantChat/context'
 import { buildVisibleChatBlocks, isToolGroupBlock, type ToolGroupBlock } from '@/chat/toolGroups'
@@ -69,6 +68,8 @@ import { api, createApi, errorKey, operationErrorKey, unwrap } from '../lib/api'
 import { useAttachments } from '../lib/useAttachments'
 import { AttachmentTray } from './AttachmentTray'
 import { queries, refreshSessions, sessionKey, watchSession } from '../lib/sync'
+import { readSessionDetail } from '../lib/sessionRead'
+import { hasForegroundWork } from '../lib/sessionActivity'
 import {
   loadDraft,
   saveDraft,
@@ -86,7 +87,9 @@ import {
   type SendAttempt,
 } from '../lib/outbox'
 import { MarkdownRenderer, LinkContext } from './Markdown'
-import { MessageActions } from './MessageActions'
+import { TextMessage } from './TextMessage'
+import { InputTranslationControl } from './InputTranslationControl'
+import { originalUserText } from '../lib/inputTranslation'
 import { SystemMessage } from './SystemMessage'
 import { ModelErrorEvent } from './ModelErrorEvent'
 import { ToolMessage } from './ToolMessage'
@@ -168,12 +171,17 @@ export function Chat({
 }: ChatProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || 'en')
+  const scopedApi = useMemo(() => createApi(scope), [scope])
   const query = useQuery({
     queryKey: sessionKey(id),
-    queryFn: async () => SessionSchema.parse((await api.getSession(id)).session),
+    queryFn: ({ signal }) => readSessionDetail(queries, scopedApi, id, signal),
+    refetchOnMount: (query) =>
+      query.state.data?.active === false && query.state.data.metadata?.lifecycleState !== 'archived'
+        ? 'always'
+        : true,
   })
   const session = query.data
-  const scopedApi = useMemo(() => createApi(scope), [scope])
+  const foregroundWork = hasForegroundWork(session)
   const composerPark = useComposerPark(scope, id)
   const [scratchlistOpen, setScratchlistOpen] = useState(Boolean(composerPark.pending))
   const attachments = useAttachments(scope, id, Boolean(session?.active && connected && !scratchlistOpen))
@@ -302,7 +310,15 @@ export function Chat({
       ),
     [session?.agentState],
   )
-  const outlineItems = useMemo(() => buildConversationOutline(blocks), [blocks])
+  const outlineItems = useMemo(
+    () =>
+      buildConversationOutline(
+        blocks.map((block) =>
+          block.kind === 'user-text' ? { ...block, text: originalUserText(block.text, block.meta) } : block,
+        ),
+      ),
+    [blocks],
+  )
   const previousGroups = useRef<ToolGroupBlock[]>([])
   const visibleBlocks = useMemo(
     () =>
@@ -320,8 +336,8 @@ export function Chat({
     previousGroups.current = visibleBlocks.filter(isToolGroupBlock)
   }, [visibleBlocks])
   const article = useMemo(
-    () => buildArticleTranscript(visibleBlocks, Boolean(session?.thinking)),
-    [visibleBlocks, session?.thinking],
+    () => buildArticleTranscript(visibleBlocks, foregroundWork),
+    [visibleBlocks, foregroundWork],
   )
   const [collapsedTraces, setCollapsedTraces] = useState<ReadonlySet<string>>(() => new Set())
   const conversationDate = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale])
@@ -1080,7 +1096,7 @@ export function Chat({
                     })}
                 </div>
               </HappyChatProvider>
-              {session?.thinking && (
+              {foregroundWork && (
                 <div className="thinking-indicator">
                   <span />
                   <span />
@@ -1450,6 +1466,7 @@ export function Chat({
                 </button>
               </div>
             )}
+            <InputTranslationControl scope={scope} session={session} connected={connected} />
             <div className="composer-context">
               <div className="composer-context-details">
                 <ComposerStatus session={session} connected={connected} />
@@ -1811,7 +1828,6 @@ const MessageBlock = memo(function MessageBlock({
   onToggle: (id: string) => void
 }) {
   const { t } = useTranslation()
-  const source = useRef<HTMLElement>(null)
   const reasoningId = useId()
   const { t: web } = useHapiTranslation()
   const toggle = () => onToggle(block.id)
@@ -1851,44 +1867,7 @@ const MessageBlock = memo(function MessageBlock({
   if (block.kind === 'user-text' && isObject(block.meta) && block.meta.sentFrom === 'hapi-system')
     return <SystemMessage block={block} />
   if (block.kind === 'user-text' || block.kind === 'agent-text')
-    return (
-      <article
-        ref={source}
-        className={`message ${block.kind === 'user-text' ? 'user-message' : 'agent-message'}`}
-        aria-label={t(block.kind === 'user-text' ? 'You' : 'Agent')}
-      >
-        <div className={block.kind === 'user-text' ? 'user-bubble' : 'agent-prose'}>
-          <MarkdownRenderer content={block.text} userMessage={block.kind === 'user-text'} />
-          {block.kind === 'user-text' && block.attachments && (
-            <MessageAttachments attachments={block.attachments} />
-          )}
-        </div>
-        <div className="message-role" data-hapi-share-export-exclude="true">
-          {block.kind === 'user-text' && block.steered && (
-            <span title={web('queuedMessages.steeredBadgeTitle')}>{web('queuedMessages.steeredBadge')}</span>
-          )}
-          <time
-            dateTime={new Date(block.createdAt).toISOString()}
-            title={new Date(block.createdAt).toLocaleString()}
-          >
-            {new Date(block.createdAt).toLocaleString(undefined, {
-              month: '2-digit',
-              day: '2-digit',
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-              hour12: false,
-            })}
-          </time>
-          <MessageActions
-            text={block.text}
-            source={source}
-            title={metadata?.name || metadata?.summary?.text || metadata?.promptTitle || t('Session')}
-            role={block.kind === 'user-text' ? 'user' : 'assistant'}
-          />
-        </div>
-      </article>
-    )
+    return <TextMessage block={block} metadata={metadata} />
   if (block.kind === 'cli-output')
     return (
       <div className="message">

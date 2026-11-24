@@ -25,7 +25,7 @@
 
 关闭窗口后应用驻留托盘，远端任务继续运行。详细操作、快捷键和升级方式见[使用指南](docs/usage.md)。
 
-当前安装包未配置代码签名或自动更新。已有兼容版本可使用[轻量覆盖包](docs/usage.md#轻量覆盖升级)，其他情况使用完整安装包。开发版本可从成功的 [Actions 构建](https://github.com/drch90/hapi-desktop/actions/workflows/desktop.yml) 获取，或从源码构建。
+当前安装包未配置代码签名或自动更新。已有兼容版本可使用[轻量覆盖包](docs/usage.md#轻量覆盖升级)，其他情况使用完整安装包。当前仓库已移除 Actions 构建发布工作流；开发版本可按[开发指南](docs/development.md#本地安装包)从源码构建，本机交付记录见[版本说明](docs/release-notes/v1.0.25.md)。
 
 ## 开发
 
