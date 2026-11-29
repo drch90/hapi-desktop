@@ -20,11 +20,13 @@ vi.mock('@/lib/use-translation', () => ({
 vi.mock('@/hooks/useCopyToClipboard', () => ({
   useCopyToClipboard: () => ({ copied: false, copy: vi.fn() }),
 }))
-vi.mock('../src/renderer/lib/api', () => ({
-  api: { readSessionFile: vi.fn(), getGitDiffFile: vi.fn().mockResolvedValue({ success: true, stdout: '' }) },
-  fileErrorKey: () => 'File unavailable',
-  unwrap: vi.fn(),
-}))
+vi.mock('../src/renderer/lib/api', () => {
+  const api = {
+    readSessionFile: vi.fn(),
+    getGitDiffFile: vi.fn().mockResolvedValue({ success: true, stdout: '' }),
+  }
+  return { api, createApi: () => api, fileErrorKey: () => 'File unavailable', unwrap: vi.fn() }
+})
 
 afterEach(() => {
   cleanup()
@@ -64,9 +66,11 @@ describe('large file previews', () => {
     expect(container.querySelector('[data-hapi-code-copy]')).toBeNull()
     unmount()
     await waitFor(() =>
-      expect(client.getQueryData(['desktop-file', props.sessionId, 'large.ts'])).toBeUndefined(),
+      expect(client.getQueryData(['desktop-file', props.scope, props.sessionId, 'large.ts'])).toBeUndefined(),
     )
-    expect(client.getQueryData(['desktop-file-diff', props.sessionId, 'large.ts', undefined])).toBeUndefined()
+    expect(
+      client.getQueryData(['desktop-file-diff', props.scope, props.sessionId, 'large.ts', undefined]),
+    ).toBeUndefined()
     client.clear()
   })
 

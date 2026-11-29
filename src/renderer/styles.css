@@ -1108,6 +1108,7 @@ input[type='checkbox'] {
   font-size: calc(11px * var(--desk-font-scale));
 }
 .transcript-area {
+  container-type: size;
   position: relative;
   display: flex;
   flex: 1;
@@ -1356,6 +1357,26 @@ input[type='checkbox'] {
 }
 .markdown p:last-child {
   margin-bottom: 0;
+}
+.markdown-image-trigger {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  cursor: zoom-in;
+}
+.markdown-image-trigger:disabled {
+  cursor: default;
+}
+.transcript .markdown-image-trigger > img {
+  max-height: min(28rem, 55vh, 90cqh);
+}
+.markdown-image-error {
+  color: var(--desk-muted);
+}
+.markdown-image-error button {
+  margin-inline-start: 0.4em;
+  color: var(--app-link);
+  text-decoration: underline;
 }
 .markdown .user-text-literal {
   white-space: pre-wrap;

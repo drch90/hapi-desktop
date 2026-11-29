@@ -2,6 +2,13 @@
 export function createShareSnapshot(source: HTMLElement | null): string {
   if (!source) return ''
   const snapshot = source.cloneNode(true) as HTMLElement
+  for (const button of snapshot.querySelectorAll('.markdown button[data-image-preview-trigger]')) {
+    const image = button.querySelector('img')
+    if (image) {
+      image.loading = 'eager'
+      button.replaceWith(image)
+    }
+  }
   for (const block of snapshot.querySelectorAll<HTMLElement>('[data-virtual-text-content]')) {
     // Virtual editors contain large offscreen spacers, not the whole document.
     // Turn the rendered excerpt into static text before cloning for an image.

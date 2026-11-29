@@ -30,8 +30,12 @@ export function ContentDialog({
           className="content-reader-dialog"
           aria-describedby={undefined}
           onEscapeKeyDown={(event) => {
-            // Escape closes CodeMirror's find/go-to-line panel first.
-            if (event.target instanceof Element && event.target.closest('.cm-panel')) event.preventDefault()
+            // Let the active image viewer or editor search panel handle Escape first.
+            if (
+              event.target instanceof Element &&
+              event.target.closest('.cm-panel, [data-image-preview-viewer]')
+            )
+              event.preventDefault()
           }}
         >
           <DialogHeader>

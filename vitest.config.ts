@@ -46,6 +46,8 @@ export default defineConfig({
             'src/chat/reducerTimeline.test.ts',
             'src/chat/reducerEvents.test.ts',
             'src/components/ToolCard/toolDuration.test.ts',
+            'src/components/ImagePreview.test.tsx',
+            'src/lib/markdown-file-assets.test.ts',
             'src/components/ToolCard/groupedPresentation.test.ts',
             'src/components/AssistantChat/modelOptions.test.ts',
             'src/components/AssistantChat/codexReasoningEffortOptions.test.ts',

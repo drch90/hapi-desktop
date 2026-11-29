@@ -399,6 +399,20 @@
         "web/src/lib/sessionDetailRead.ts": "a3f43d43dc7e1b0e92f73330a13cca4ec8d64e78164c2299a07ec6201a86cce4",
         "web/src/lib/sessionPatch.ts": "6ad657b26bf7fd0308fabc086929d6eadd8dc50f6633c18f5216bf5036a05be8"
       }
+    },
+    {
+      "repository": "https://github.com/tiann/hapi",
+      "baseCommit": "7c66ca22267031985b22d4da4c0a4e8d11e75bf8",
+      "state": "Conversation Markdown image support from #2215 and #2395. File-asset resolution, URI policy and the listed tests are imported verbatim. The fullscreen viewer omits the browser Back hook because desktop navigation does not use a router. Only the bounded readSessionFile method and the four viewer icons are taken from the client and icon references. Desktop Markdown uses authenticated session reads and the existing renderer network policy.",
+      "files": {
+        "web/src/api/client.ts": "61a26b78e06f68f383806f1427e35b9842026d05e0d6f14bc56dcc1175713863",
+        "web/src/components/ImagePreview.test.tsx": "c3e8199d1b4d9d72319999490dfce7b866c4618798bf6120b4d472a0660ae52f",
+        "web/src/components/ImagePreview.tsx": "e07f59c0fb425b6fdba3a5db0ef70066d6a48d59de7716b31d73b8492b095cfe",
+        "web/src/components/icons.tsx": "7869d704c81215fd89f0f0924d3fa86b9fe7bbada75001cf356a85b3fc3e7cb9",
+        "web/src/lib/markdown-file-assets.test.ts": "00f0aee321eeeee7e0f0d5566cccf3c29adfbf8be0a4538ad744153fa417adcd",
+        "web/src/lib/markdown-file-assets.ts": "3e0635ff7490e9758a683d883a07ce60945ab9f1fbf959b3771fbddfa6fee822",
+        "web/src/lib/markdown-uri-policy.ts": "1d91077f622021918aa9060c166af532e25a33ca5151446f11e88ce8b20d15f6"
+      }
     }
   ]
 }

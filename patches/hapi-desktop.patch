@@ -7465,7 +7465,7 @@ index 9016962b71ffefff9e5b70803c0c0ef25a93af7a..d9e38a0044adccefde0081a3767ba6ef
          name: 'metadata-newer-version-applied',
          description: 'A metadata wrapper with version strictly greater than the cached metadataVersion replaces the value and stores the version; the accompanying newer updatedAt advances.',
 diff --git a/vendor/hapi/web/src/api/client.ts b/vendor/hapi/web/src/api/client.ts
-index 625aec751e7e814bde43eee4be76a95842cf29b9..738b757cadb8f849545698f51a13e71aa01387c7 100644
+index 625aec751e7e814bde43eee4be76a95842cf29b9..0d4a9fc90365194278d9927133f18f877db093b4 100644
 --- a/vendor/hapi/web/src/api/client.ts
 +++ b/vendor/hapi/web/src/api/client.ts
 @@ -33,6 +33,7 @@ import type {
@@ -7531,7 +7531,19 @@ index 625aec751e7e814bde43eee4be76a95842cf29b9..738b757cadb8f849545698f51a13e71a
      async getGitStatus(sessionId: string): Promise<GitCommandResponse> {
          return await this.request<GitCommandResponse>(`/api/sessions/${encodeURIComponent(sessionId)}/git-status`)
      }
-@@ -694,13 +708,23 @@ export class ApiClient {
+@@ -470,9 +484,10 @@ export class ApiClient {
+         return await res.blob()
+     }
+ 
+-    async readSessionFile(sessionId: string, path: string): Promise<FileReadResponse> {
++    async readSessionFile(sessionId: string, path: string, maxBytes?: number): Promise<FileReadResponse> {
+         const params = new URLSearchParams()
+         params.set('path', path)
++        if (maxBytes !== undefined) params.set('maxBytes', String(maxBytes))
+         return await this.request<FileReadResponse>(`/api/sessions/${encodeURIComponent(sessionId)}/file?${params.toString()}`)
+     }
+ 
+@@ -694,13 +709,23 @@ export class ApiClient {
          })
      }
  
@@ -7557,7 +7569,7 @@ index 625aec751e7e814bde43eee4be76a95842cf29b9..738b757cadb8f849545698f51a13e71a
      async setModelReasoningEffort(sessionId: string, modelReasoningEffort: string | null): Promise<void> {
          await this.request(`/api/sessions/${encodeURIComponent(sessionId)}/model-reasoning-effort`, {
              method: 'POST',
-@@ -897,6 +921,15 @@ export class ApiClient {
+@@ -897,6 +922,15 @@ export class ApiClient {
          )
      }
  
@@ -7573,7 +7585,7 @@ index 625aec751e7e814bde43eee4be76a95842cf29b9..738b757cadb8f849545698f51a13e71a
      async getSessionOpencodeModels(sessionId: string): Promise<OpencodeModelsResponse> {
          return await this.request<OpencodeModelsResponse>(
              `/api/sessions/${encodeURIComponent(sessionId)}/opencode-models`
-@@ -972,6 +1005,18 @@ export class ApiClient {
+@@ -972,6 +1006,18 @@ export class ApiClient {
          })
      }
  
@@ -12527,6 +12539,551 @@ index 0000000000000000000000000000000000000000..e306ba97506b815e3ef89fa503ac246d
 +        </div> : null}
 +    </div>
 +}
+diff --git a/vendor/hapi/web/src/components/ImagePreview.test.tsx b/vendor/hapi/web/src/components/ImagePreview.test.tsx
+index 2cdb4f2a4e5384cccdd92baef089b1ca039e29e3..aee14c4c82e71f90835fbebc83a005f66495fc5f 100644
+--- a/vendor/hapi/web/src/components/ImagePreview.test.tsx
++++ b/vendor/hapi/web/src/components/ImagePreview.test.tsx
+@@ -5,26 +5,170 @@ import { ImagePreview } from './ImagePreview'
+ function renderGallery() {
+     render(
+         <>
+-            <ImagePreview src="/first.png" fileName="first.png" label="First image" />
+-            <ImagePreview src="/second.png" fileName="second.png" label="Second image" />
++            <ImagePreview src="/first.png" fileName="first.png" label="First image" fileSize={1536} />
++            <ImagePreview src="/second.png" fileName="second.png" label="Second image" fileSize={2048} />
+         </>
+     )
+ }
+ 
+ describe('ImagePreview gallery navigation', () => {
++    it('gates preview activation and forwards thumbnail loading behavior', () => {
++        const onThumbnailLoad = vi.fn()
++        const onThumbnailError = vi.fn()
++        const { rerender } = render(
++            <ImagePreview
++                src="/gated.png"
++                fileName="gated.png"
++                label="Gated image"
++                disabled
++                loading="lazy"
++                referrerPolicy="no-referrer"
++                thumbnailProps={{ title: 'Image source title' }}
++                onThumbnailLoad={onThumbnailLoad}
++                onThumbnailError={onThumbnailError}
++            />
++        )
++
++        const disabledTrigger = screen.getByRole('button', { name: /gated image/i })
++        expect(disabledTrigger).toBeDisabled()
++        expect(disabledTrigger).toHaveAttribute('title', 'Loading image')
++        fireEvent.click(disabledTrigger)
++        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
++
++        const thumbnail = within(disabledTrigger).getByRole('img', { name: 'Gated image' })
++        expect(thumbnail).toHaveAttribute('loading', 'lazy')
++        expect(thumbnail).toHaveAttribute('referrerpolicy', 'no-referrer')
++        expect(thumbnail).toHaveAttribute('title', 'Image source title')
++        fireEvent.load(thumbnail)
++        fireEvent.error(thumbnail)
++        expect(onThumbnailLoad).toHaveBeenCalledTimes(1)
++        expect(onThumbnailError).toHaveBeenCalledTimes(1)
++
++        rerender(
++            <ImagePreview
++                src="/gated.png"
++                fileName="gated.png"
++                label="Gated image"
++                loading="lazy"
++                referrerPolicy="no-referrer"
++                thumbnailProps={{ title: 'Image source title' }}
++                onThumbnailLoad={onThumbnailLoad}
++                onThumbnailError={onThumbnailError}
++            />
++        )
++
++        fireEvent.click(screen.getByRole('button', { name: /gated image/i }))
++        const dialog = screen.getByRole('dialog', { name: 'Gated image' })
++        expect(document.body.querySelector('[data-image-preview-viewer]')).toBe(dialog)
++        expect(within(dialog).getByRole('img', { name: 'Gated image' }))
++            .toHaveAttribute('referrerpolicy', 'no-referrer')
++    })
++
++    it.each(['mouse', 'touch', 'pen'])('keeps %s preview gestures out of the surrounding attachment drag handler', (pointerType) => {
++        const onAttachmentPointerDown = vi.fn()
++        render(
++            <div onPointerDown={onAttachmentPointerDown}>
++                <ImagePreview src="/photo.png" fileName="photo.png" label="Photo" />
++            </div>
++        )
++        fireEvent.click(screen.getByTitle('Click to zoom'))
++        const dialog = screen.getByRole('dialog')
++        const image = within(dialog).getByRole('img', { name: 'Photo' })
++        const canvas = image.parentElement!
++        const setPointerCapture = vi.fn()
++        Object.defineProperty(canvas, 'setPointerCapture', { value: setPointerCapture, configurable: true })
++        const pointer = (type: string, x: number, y: number, buttons: number) => {
++            const event = new Event(type, { bubbles: true, cancelable: true })
++            Object.defineProperties(event, {
++                pointerId: { value: 1 }, pointerType: { value: pointerType },
++                button: { value: 0 }, buttons: { value: buttons },
++                clientX: { value: x }, clientY: { value: y },
++            })
++            fireEvent(image, event)
++        }
++
++        pointer('pointerdown', 100, 100, 1)
++        expect(setPointerCapture).toHaveBeenCalledWith(1)
++        expect(onAttachmentPointerDown).not.toHaveBeenCalled()
++        pointer('pointermove', 140, 120, 1)
++        expect(image.style.transform).toContain('40px')
++        pointer('pointerup', 140, 120, 0)
++        const releasedTransform = image.style.transform
++        pointer('pointermove', 180, 160, 0)
++        expect(image.style.transform).toBe(releasedTransform)
++
++        pointer('pointerdown', 180, 160, 1)
++        pointer('pointermove', 200, 180, 1)
++        pointer('pointercancel', 200, 180, 0)
++        const cancelledTransform = image.style.transform
++        pointer('pointermove', 240, 220, 0)
++        expect(image.style.transform).toBe(cancelledTransform)
++
++        fireEvent.pointerDown(within(dialog).getByTitle('Zoom in'))
++        expect(onAttachmentPointerDown).not.toHaveBeenCalled()
++        fireEvent.click(within(dialog).getByTitle('Zoom in'))
++        expect(within(dialog).getByTitle('Reset zoom')).toHaveTextContent('125%')
++    })
++
+     it('navigates between rendered image previews with toolbar buttons', () => {
+         renderGallery()
+ 
+         fireEvent.click(screen.getByRole('button', { name: /first image/i }))
+ 
+         const dialog = screen.getByRole('dialog', { name: 'First image' })
++        expect(within(dialog).getAllByRole('button').map((button) => button.getAttribute('title'))).toEqual([
++            'Close',
++            'Zoom out',
++            'Reset zoom',
++            'Zoom in',
++            'Previous image',
++            'Next image',
++        ])
++        expect(within(dialog).getAllByRole('button')
++            .map((button) => button.querySelector('svg')?.getAttribute('class'))
++            .filter(Boolean)).toEqual([
++            'h-4 w-4',
++            'h-4 w-4',
++            'h-4 w-4',
++            'h-4 w-4',
++            'h-4 w-4',
++        ])
++        expect(within(dialog).getByRole('button', { name: '100%' })).toHaveClass(
++            'flex',
++            'h-8',
++            'items-center',
++            'justify-center',
++        )
++        const image = within(dialog).getByRole('img', { name: 'First image' })
++        Object.defineProperty(image, 'naturalWidth', { configurable: true, value: 1200 })
++        Object.defineProperty(image, 'naturalHeight', { configurable: true, value: 700 })
++        fireEvent.load(image)
++        expect(image).toHaveClass('max-h-full', 'max-w-full')
++        const desktopInfo = dialog.querySelector('[data-image-preview-info="desktop"]')
++        expect(desktopInfo).not.toBeNull()
++        expect(desktopInfo).toHaveClass('flex', 'flex-1', 'items-center', 'max-sm:hidden')
++        expect(desktopInfo).toHaveTextContent('first.png')
++        const mobileInfo = dialog.querySelector('[data-image-preview-info="mobile"]')
++        expect(mobileInfo).not.toBeNull()
++        expect(mobileInfo).toHaveClass('hidden', 'max-sm:flex', 'border-t')
++        const imageMetadata = within(desktopInfo as HTMLElement).getByText('1200 × 700 px · 1.5 KB')
++        expect(imageMetadata).toBeInTheDocument()
++        expect(imageMetadata).toHaveClass('shrink-0', 'text-sm', 'text-white/60')
++        expect(imageMetadata.parentElement).toHaveClass('items-center', 'text-sm')
++        expect(imageMetadata.parentElement).toHaveAttribute('data-image-preview-info', 'desktop')
++        expect(dialog).toHaveClass('fixed', 'inset-0', 'flex-col')
++        expect(within(dialog).getByRole('button', { name: 'Zoom out' }).parentElement).toHaveAttribute('data-image-preview-controls', '')
++        expect(within(dialog).getByRole('button', { name: 'Zoom out' }).parentElement).toHaveClass('max-sm:order-2', 'max-sm:gap-1')
+         expect(within(dialog).getByText('1 / 2')).toBeInTheDocument()
+         expect(within(dialog).getByRole('button', { name: 'Previous image' })).toBeDisabled()
+ 
+         fireEvent.click(within(dialog).getByRole('button', { name: 'Next image' }))
+ 
+         const nextDialog = screen.getByRole('dialog', { name: 'Second image' })
+-        expect(within(nextDialog).getByText('second.png')).toBeInTheDocument()
++        const nextDesktopInfo = nextDialog.querySelector('[data-image-preview-info="desktop"]')
++        expect(nextDesktopInfo).not.toBeNull()
++        expect(nextDesktopInfo).toHaveTextContent('second.png')
++        expect(nextDesktopInfo).toHaveTextContent('2 KB')
+         expect(within(nextDialog).getByText('2 / 2')).toBeInTheDocument()
+         expect(within(nextDialog).getByRole('img', { name: 'Second image' })).toHaveAttribute('src', '/second.png')
+         expect(within(nextDialog).getByRole('button', { name: 'Next image' })).toBeDisabled()
+diff --git a/vendor/hapi/web/src/components/ImagePreview.tsx b/vendor/hapi/web/src/components/ImagePreview.tsx
+index 09693e40fdc5bb14a17b4b9d996dae1573820ab8..e3f1678b22bedcbe5e1c33cd8968f6afa3bf442a 100644
+--- a/vendor/hapi/web/src/components/ImagePreview.tsx
++++ b/vendor/hapi/web/src/components/ImagePreview.tsx
+@@ -1,5 +1,7 @@
+-import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent } from 'react'
+-import { CloseIcon } from '@/components/icons'
++import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type SyntheticEvent, type WheelEvent } from 'react'
++import * as DialogPrimitive from '@radix-ui/react-dialog'
++import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, MinusIcon, PlusIcon } from '@/components/icons'
++import { formatFileSize } from '@/lib/file-metadata'
+ 
+ const MIN_IMAGE_SCALE = 0.25
+ const MAX_IMAGE_SCALE = 8
+@@ -16,8 +18,20 @@ type PreviewImage = {
+     src: string
+     fileName: string
+     label: string
++    fileSize?: number
+ }
+ 
++type ImageDimensions = {
++    src: string
++    width: number
++    height: number
++}
++
++type ImagePreviewThumbnailProps = Omit<
++    ComponentPropsWithoutRef<'img'>,
++    'src' | 'alt' | 'className' | 'style' | 'draggable' | 'loading' | 'referrerPolicy' | 'onLoad' | 'onError'
++>
++
+ function getPointDistance(a: ImagePoint, b: ImagePoint): number {
+     return Math.hypot(a.x - b.x, a.y - b.y)
+ }
+@@ -29,6 +43,12 @@ function getPointCenter(a: ImagePoint, b: ImagePoint): ImagePoint {
+     }
+ }
+ 
++function parseFileSize(value: string | undefined): number | undefined {
++    if (value === undefined) return undefined
++    const fileSize = Number(value)
++    return Number.isFinite(fileSize) && fileSize >= 0 ? fileSize : undefined
++}
++
+ export function ImagePreview(props: {
+     src: string
+     fileName: string
+@@ -38,6 +58,13 @@ export function ImagePreview(props: {
+     imageStyle?: CSSProperties
+     caption?: ReactNode
+     galleryId?: string
++    fileSize?: number
++    disabled?: boolean
++    loading?: ComponentPropsWithoutRef<'img'>['loading']
++    referrerPolicy?: ComponentPropsWithoutRef<'img'>['referrerPolicy']
++    thumbnailProps?: ImagePreviewThumbnailProps
++    onThumbnailLoad?: (event: SyntheticEvent<HTMLImageElement>) => void
++    onThumbnailError?: (event: SyntheticEvent<HTMLImageElement>) => void
+     onTriggerPointerDown?: (event: PointerEvent<HTMLButtonElement>) => void
+     onTriggerContextMenu?: (event: MouseEvent<HTMLButtonElement>) => void
+     onTriggerClick?: (event: MouseEvent<HTMLButtonElement>) => void
+@@ -45,8 +72,10 @@ export function ImagePreview(props: {
+     const [viewerOpen, setViewerOpen] = useState(false)
+     const [previewImages, setPreviewImages] = useState<PreviewImage[]>([])
+     const [previewIndex, setPreviewIndex] = useState(0)
++    const [imageDimensions, setImageDimensions] = useState<ImageDimensions | null>(null)
+     const [scale, setScale] = useState(1)
+     const [offset, setOffset] = useState({ x: 0, y: 0 })
++    const triggerRef = useRef<HTMLButtonElement | null>(null)
+     const scaleRef = useRef(scale)
+     const offsetRef = useRef(offset)
+     const activePointersRef = useRef(new Map<number, ImagePoint>())
+@@ -63,14 +92,15 @@ export function ImagePreview(props: {
+         event.stopPropagation()
+         const galleryId = props.galleryId ?? ''
+         const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-image-preview-trigger]'))
+-            .filter((trigger) => (trigger.dataset.imagePreviewGallery ?? '') === galleryId)
++            .filter((trigger) => !trigger.disabled && (trigger.dataset.imagePreviewGallery ?? '') === galleryId)
+         const images = triggers.flatMap((trigger): PreviewImage[] => {
+             const image = trigger.querySelector('img')
+             if (!image) return []
+             return [{
+                 src: image.getAttribute('src') ?? image.src,
+                 fileName: trigger.dataset.imagePreviewFileName ?? image.alt,
+-                label: trigger.dataset.imagePreviewLabel ?? image.alt
++                label: trigger.dataset.imagePreviewLabel ?? image.alt,
++                fileSize: parseFileSize(trigger.dataset.imagePreviewFileSize)
+             }]
+         })
+         const index = triggers.indexOf(event.currentTarget)
+@@ -85,10 +115,11 @@ export function ImagePreview(props: {
+     }, [props.onTriggerPointerDown, stopEvent])
+ 
+     const handleTriggerClick = useCallback((event: MouseEvent<HTMLButtonElement>) => {
++        if (props.disabled) return
+         props.onTriggerClick?.(event)
+         if (event.defaultPrevented) return
+         openViewer(event)
+-    }, [openViewer, props.onTriggerClick])
++    }, [openViewer, props.disabled, props.onTriggerClick])
+ 
+     const updateScale = useCallback((next: number | ((current: number) => number)) => {
+         setScale((current) => {
+@@ -265,107 +296,156 @@ export function ImagePreview(props: {
+     const activePreview = previewImages[previewIndex] ?? {
+         src: props.src,
+         fileName: props.fileName,
+-        label: props.label
++        label: props.label,
++        fileSize: props.fileSize
+     }
++    const activeImageDimensions = imageDimensions?.src === activePreview.src ? imageDimensions : null
++    const activeImageFileSize = formatFileSize(activePreview.fileSize)
++    const imageMetadata = [
++        activeImageDimensions ? `${activeImageDimensions.width} × ${activeImageDimensions.height} px` : null,
++        activeImageFileSize
++    ].filter(Boolean).join(' · ')
+     const hasMultiplePreviews = previewImages.length > 1
+ 
+     return (
+         <>
+             <button
++                ref={triggerRef}
+                 type="button"
+                 onPointerDown={handleTriggerPointerDown}
+                 onMouseDown={stopEvent}
+                 onTouchStart={stopEvent}
+                 onContextMenu={props.onTriggerContextMenu}
+                 onClick={handleTriggerClick}
++                disabled={props.disabled}
+                 data-image-preview-trigger=""
+                 data-image-preview-file-name={props.fileName}
+                 data-image-preview-label={props.label}
+                 data-image-preview-gallery={props.galleryId ?? ''}
+-                className={props.buttonClassName ?? 'group flex min-h-[18rem] w-full items-center justify-center overflow-auto rounded-md border border-[var(--app-border)] bg-[var(--app-code-bg)] p-3 text-left'}
+-                title="Click to zoom"
++                data-image-preview-file-size={props.fileSize !== undefined ? String(props.fileSize) : undefined}
++                // Contain the absolute sr-only filename inside this trigger.
++                // Otherwise it can escape the chat viewport and make the app
++                // root scroll when history navigation calls scrollIntoView.
++                className={`relative ${props.buttonClassName ?? 'group flex min-h-[18rem] w-full items-center justify-center overflow-auto rounded-md border border-[var(--app-border)] bg-[var(--app-code-bg)] p-3 text-left'}`}
++                title={props.disabled ? 'Loading image' : 'Click to zoom'}
+             >
+                 <img
++                    {...props.thumbnailProps}
+                     src={props.src}
+                     alt={props.label}
++                    loading={props.loading}
++                    referrerPolicy={props.referrerPolicy}
+                     className={props.imageClassName ?? 'max-h-[calc(100vh-14rem)] max-w-full object-contain transition-transform group-hover:scale-[1.01]'}
+                     style={props.imageStyle}
+                     draggable={false}
++                    onLoad={props.onThumbnailLoad}
++                    onError={props.onThumbnailError}
+                 />
+                 {props.caption}
+                 <span className="sr-only">{props.fileName}</span>
+             </button>
+ 
+-            {viewerOpen ? (
+-                <div
+-                    className="fixed inset-0 z-50 flex flex-col bg-black/90 text-white"
+-                    role="dialog"
+-                    aria-modal="true"
++            <DialogPrimitive.Root
++                open={viewerOpen}
++                onOpenChange={(open) => {
++                    if (!open) closeViewer()
++                }}
++            >
++                <DialogPrimitive.Portal>
++                    <DialogPrimitive.Content
++                    className="pointer-events-auto fixed inset-0 z-[60] flex flex-col bg-black/90 text-white"
+                     aria-label={activePreview.label}
++                    aria-describedby={undefined}
++                    data-image-preview-viewer=""
++                    onCloseAutoFocus={(event) => {
++                        event.preventDefault()
++                        triggerRef.current?.focus()
++                    }}
++                    // Keep preview gestures from starting an ancestor's attachment drag.
++                    onPointerDown={stopEvent}
++                    // Portaled DOM events still follow React's logical tree. Stop
++                    // clicks so viewer controls cannot activate an enclosing link.
++                    onClick={stopEvent}
+                 >
+-                    <div className="flex items-center gap-2 border-b border-white/10 bg-black/50 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
+-                        <div className="min-w-0 flex-1 truncate text-sm font-medium">{activePreview.fileName}</div>
+-                        {hasMultiplePreviews ? (
+-                            <>
+-                                <button
+-                                    type="button"
+-                                    onClick={() => showPreview(previewIndex - 1)}
+-                                    className="flex h-8 w-8 items-center justify-center rounded bg-white/10 text-lg hover:bg-white/20 disabled:opacity-40"
+-                                    disabled={previewIndex === 0}
+-                                    title="Previous image"
+-                                    aria-label="Previous image"
+-                                >
+-                                    ←
+-                                </button>
+-                                <span className="min-w-10 text-center text-xs tabular-nums text-white/70">
+-                                    {previewIndex + 1} / {previewImages.length}
+-                                </span>
+-                                <button
+-                                    type="button"
+-                                    onClick={() => showPreview(previewIndex + 1)}
+-                                    className="flex h-8 w-8 items-center justify-center rounded bg-white/10 text-lg hover:bg-white/20 disabled:opacity-40"
+-                                    disabled={previewIndex === previewImages.length - 1}
+-                                    title="Next image"
+-                                    aria-label="Next image"
+-                                >
+-                                    →
+-                                </button>
+-                            </>
+-                        ) : null}
+-                        <button
+-                            type="button"
+-                            onClick={() => zoomBy(-IMAGE_SCALE_STEP)}
+-                            className="rounded bg-white/10 px-3 py-1 text-sm hover:bg-white/20 disabled:opacity-40"
+-                            disabled={scale <= MIN_IMAGE_SCALE}
+-                            title="Zoom out"
+-                        >
+-                            −
+-                        </button>
+-                        <button
+-                            type="button"
+-                            onClick={resetView}
+-                            className="rounded bg-white/10 px-3 py-1 text-sm hover:bg-white/20"
+-                            title="Reset zoom"
+-                        >
+-                            {Math.round(scale * 100)}%
+-                        </button>
+-                        <button
+-                            type="button"
+-                            onClick={() => zoomBy(IMAGE_SCALE_STEP)}
+-                            className="rounded bg-white/10 px-3 py-1 text-sm hover:bg-white/20 disabled:opacity-40"
+-                            disabled={scale >= MAX_IMAGE_SCALE}
+-                            title="Zoom in"
+-                        >
+-                            +
+-                        </button>
++                    <DialogPrimitive.Title className="sr-only">{activePreview.label}</DialogPrimitive.Title>
++                    <div className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-black/50 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] max-sm:gap-1">
+                         <button
+                             type="button"
+                             onClick={closeViewer}
+-                            className="flex h-8 w-8 items-center justify-center rounded bg-white/10 hover:bg-white/20"
++                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-white/10 hover:bg-white/20 max-sm:order-1"
+                             title="Close"
+                         >
+                             <CloseIcon className="h-4 w-4" />
+                         </button>
++                        <div
++                            data-image-preview-info="desktop"
++                            className="flex min-w-0 flex-1 items-center gap-2 text-sm max-sm:hidden"
++                        >
++                            <span className="min-w-0 truncate font-medium">{activePreview.fileName}</span>
++                            {imageMetadata ? (
++                                <span className="shrink-0 whitespace-nowrap text-sm text-white/60">
++                                    {imageMetadata}
++                                </span>
++                            ) : null}
++                        </div>
++                        <div
++                            data-image-preview-controls=""
++                            className="order-0 ml-auto flex shrink-0 items-center gap-2 max-sm:order-2 max-sm:gap-1"
++                        >
++                            <button
++                                type="button"
++                                onClick={() => zoomBy(-IMAGE_SCALE_STEP)}
++                                className="flex h-8 w-8 items-center justify-center rounded bg-white/10 hover:bg-white/20 disabled:opacity-40"
++                                disabled={scale <= MIN_IMAGE_SCALE}
++                                title="Zoom out"
++                            >
++                                <MinusIcon className="h-4 w-4" />
++                            </button>
++                            <button
++                                type="button"
++                                onClick={resetView}
++                                className="flex h-8 items-center justify-center rounded bg-white/10 px-3 text-sm hover:bg-white/20"
++                                title="Reset zoom"
++                            >
++                                {Math.round(scale * 100)}%
++                            </button>
++                            <button
++                                type="button"
++                                onClick={() => zoomBy(IMAGE_SCALE_STEP)}
++                                className="flex h-8 w-8 items-center justify-center rounded bg-white/10 hover:bg-white/20 disabled:opacity-40"
++                                disabled={scale >= MAX_IMAGE_SCALE}
++                                title="Zoom in"
++                            >
++                                <PlusIcon className="h-4 w-4" />
++                            </button>
++                            {hasMultiplePreviews ? (
++                                <>
++                                    <button
++                                        type="button"
++                                        onClick={() => showPreview(previewIndex - 1)}
++                                        className="flex h-8 w-8 items-center justify-center rounded bg-white/10 text-lg hover:bg-white/20 disabled:opacity-40"
++                                        disabled={previewIndex === 0}
++                                        title="Previous image"
++                                        aria-label="Previous image"
++                                    >
++                                        <ArrowLeftIcon className="h-4 w-4" />
++                                    </button>
++                                    <span className="min-w-10 text-center text-xs tabular-nums text-white/70">
++                                        {previewIndex + 1} / {previewImages.length}
++                                    </span>
++                                    <button
++                                        type="button"
++                                        onClick={() => showPreview(previewIndex + 1)}
++                                        className="flex h-8 w-8 items-center justify-center rounded bg-white/10 text-lg hover:bg-white/20 disabled:opacity-40"
++                                        disabled={previewIndex === previewImages.length - 1}
++                                        title="Next image"
++                                        aria-label="Next image"
++                                    >
++                                        <ArrowRightIcon className="h-4 w-4" />
++                                    </button>
++                                </>
++                            ) : null}
++                        </div>
+                     </div>
+                     <div
+                         className="relative min-h-0 flex-1 cursor-grab touch-none overflow-hidden active:cursor-grabbing"
+@@ -380,15 +460,38 @@ export function ImagePreview(props: {
+                             src={activePreview.src}
+                             alt={activePreview.label}
+                             draggable={false}
+-                            className="absolute left-1/2 top-1/2 max-h-[90vh] max-w-[90vw] select-none object-contain"
++                            referrerPolicy={props.referrerPolicy}
++                            onLoad={(event) => {
++                                const { naturalWidth, naturalHeight } = event.currentTarget
++                                if (naturalWidth > 0 && naturalHeight > 0) {
++                                    setImageDimensions({
++                                        src: activePreview.src,
++                                        width: naturalWidth,
++                                        height: naturalHeight
++                                    })
++                                }
++                            }}
++                            className="absolute left-1/2 top-1/2 max-h-full max-w-full select-none object-contain"
+                             style={{
+                                 transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px)) scale(${scale})`,
+                                 transformOrigin: 'center center'
+                             }}
+                         />
+                     </div>
+-                </div>
+-            ) : null}
++                    <div
++                        data-image-preview-info="mobile"
++                        className="hidden min-w-0 shrink-0 items-center gap-2 border-t border-white/10 bg-black/50 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2 text-sm max-sm:flex max-sm:gap-1"
++                    >
++                        <span className="min-w-0 flex-1 truncate font-medium">{activePreview.fileName}</span>
++                        {imageMetadata ? (
++                            <span className="shrink-0 whitespace-nowrap text-sm text-white/60">
++                                {imageMetadata}
++                            </span>
++                        ) : null}
++                    </div>
++                    </DialogPrimitive.Content>
++                </DialogPrimitive.Portal>
++            </DialogPrimitive.Root>
+         </>
+     )
+ }
 diff --git a/vendor/hapi/web/src/components/NewSession/EffortField.tsx b/vendor/hapi/web/src/components/NewSession/EffortField.tsx
 index f684fac095c9450f1de886c0339104e0a958da8c..78a16f77bc87d91aa9b6dbb0cb3e0aa57e3a15b3 100644
 --- a/vendor/hapi/web/src/components/NewSession/EffortField.tsx
@@ -16006,6 +16563,49 @@ index 68ea713cb938df7b44fe24b85f56552630aed652..a7797e32f4eaca6bdf47b7ea58e15869
              <table {...rest} className={cn('aui-md-table w-full border-collapse text-sm', className)} />
          </div>
      )
+diff --git a/vendor/hapi/web/src/components/icons.tsx b/vendor/hapi/web/src/components/icons.tsx
+index 2144863657fd83c029014cffb64430f94de178ba..f8a24e1b7bce146c0f3c1c699afa14444652decc 100644
+--- a/vendor/hapi/web/src/components/icons.tsx
++++ b/vendor/hapi/web/src/components/icons.tsx
+@@ -28,6 +28,38 @@ export function CloseIcon(props: IconProps) {
+     )
+ }
+ 
++export function ArrowLeftIcon(props: IconProps) {
++    return createIcon(
++        <path d="M19 12H5m7-7-7 7 7 7" />,
++        props,
++        2
++    )
++}
++
++export function ArrowRightIcon(props: IconProps) {
++    return createIcon(
++        <path d="M5 12h14m-7-7 7 7-7 7" />,
++        props,
++        2
++    )
++}
++
++export function MinusIcon(props: IconProps) {
++    return createIcon(
++        <path d="M5 12h14" />,
++        props,
++        2
++    )
++}
++
++export function PlusIcon(props: IconProps) {
++    return createIcon(
++        <path d="M12 5v14M5 12h14" />,
++        props,
++        2
++    )
++}
++
+ export function ShareIcon(props: IconProps) {
+     return createIcon(
+         <path d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3v12" />,
 diff --git a/vendor/hapi/web/src/hooks/mutations/useSteerQueuedMessage.test.tsx b/vendor/hapi/web/src/hooks/mutations/useSteerQueuedMessage.test.tsx
 new file mode 100644
 index 0000000000000000000000000000000000000000..6f257768b9cb8627a1d17382ca5ed9331073bcdf
@@ -16854,6 +17454,344 @@ index 1633362861eb1462ddb545a325e7a57d1042772f..d92c4a4243cbb3f0fd2170d2c939b0f0
    'queuedMessages.retryOutcome': '重试不确定的消息发送',
    'queuedMessages.retryFailed': '重试失败',
    'queuedMessages.retryMissing': '消息已不存在',
+diff --git a/vendor/hapi/web/src/lib/markdown-file-assets.test.ts b/vendor/hapi/web/src/lib/markdown-file-assets.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff4f04eb554656bd4c83125c98745b3fe569b2e5
+--- /dev/null
++++ b/vendor/hapi/web/src/lib/markdown-file-assets.test.ts
+@@ -0,0 +1,95 @@
++import { describe, expect, it } from 'vitest'
++import {
++    getMarkdownImageMimeType,
++    resolveMarkdownFileImage,
++    resolveMarkdownFileLink,
++} from './markdown-file-assets'
++
++describe('markdown file assets', () => {
++    it('resolves sibling links relative to the current Markdown file', () => {
++        expect(resolveMarkdownFileLink('notes/notes-01.md', 'error-notes.md')).toEqual({
++            kind: 'local',
++            path: 'notes/error-notes.md',
++        })
++    })
++
++    it('resolves nested relative image paths and normalizes dot segments', () => {
++        expect(resolveMarkdownFileImage('notes/notes-01.md', './images/../images/page-001.png')).toEqual({
++            kind: 'local',
++            path: 'notes/images/page-001.png',
++        })
++    })
++
++    it('rejects paths that escape the session root', () => {
++        expect(resolveMarkdownFileLink('notes/notes-01.md', '../../secret.md')).toEqual({
++            kind: 'inert',
++            href: '../../secret.md',
++        })
++    })
++
++    it('keeps safe absolute in-workspace paths as local targets', () => {
++        expect(resolveMarkdownFileLink('/workspace/notes/notes-01.md', '/workspace/notes/error-notes.md', { workspacePath: '/workspace' })).toEqual({
++            kind: 'local',
++            path: '/workspace/notes/error-notes.md',
++        })
++    })
++
++    it('keeps out-of-workspace absolute paths inert', () => {
++        expect(resolveMarkdownFileLink('/workspace/notes/notes-01.md', '/etc/secret.md', { workspacePath: '/workspace' })).toEqual({
++            kind: 'inert',
++            href: '/etc/secret.md',
++        })
++    })
++
++    it('rejects traversal beyond the root of an absolute current file path', () => {
++        expect(resolveMarkdownFileLink('/workspace/notes/readme.md', '../../../secret.md', { workspacePath: '/workspace' })).toEqual({
++            kind: 'inert',
++            href: '../../../secret.md',
++        })
++    })
++
++    it('recognizes Windows drive paths and applies workspace containment', () => {
++        expect(resolveMarkdownFileLink('C:\\workspace\\notes\\notes-01.md', 'C:\\workspace\\notes\\error-notes.md', { workspacePath: 'C:\\workspace' })).toEqual({
++            kind: 'local',
++            path: 'C:/workspace/notes/error-notes.md',
++        })
++        expect(resolveMarkdownFileLink('C:\\workspace\\notes\\notes-01.md', 'C:\\Users\\other\\secret.md', { workspacePath: 'C:\\workspace' })).toEqual({
++            kind: 'inert',
++            href: 'C:\\Users\\other\\secret.md',
++        })
++    })
++
++    it('passes HTTPS images through as remote targets', () => {
++        expect(resolveMarkdownFileImage('notes/notes-01.md', 'https://example.com/page.png')).toEqual({
++            kind: 'remote',
++            href: 'https://example.com/page.png',
++        })
++    })
++
++    it('preserves safe non-HTTP URI links for the shared link policy', () => {
++        expect(resolveMarkdownFileLink('notes/notes-01.md', 'mailto:help@example.com')).toEqual({
++            kind: 'uri',
++            href: 'mailto:help@example.com',
++        })
++    })
++
++    it('keeps anchors and known app routes navigable', () => {
++        expect(resolveMarkdownFileLink('notes/notes-01.md', '#section')).toEqual({ kind: 'anchor', href: '#section' })
++        expect(resolveMarkdownFileLink('notes/notes-01.md', '/settings')).toEqual({ kind: 'anchor', href: '/settings' })
++    })
++
++    it('maps supported image extensions to MIME types', () => {
++        expect(getMarkdownImageMimeType('images/page-001.PNG')).toBe('image/png')
++        expect(getMarkdownImageMimeType('images/animation.apng')).toBe('image/apng')
++        expect(getMarkdownImageMimeType('images/scan.tif')).toBe('image/tiff')
++        expect(getMarkdownImageMimeType('images/scan.tiff')).toBe('image/tiff')
++        expect(getMarkdownImageMimeType('docs/readme.md')).toBeNull()
++    })
++
++    it('resolves image extensions declared in the MIME map', () => {
++        expect(resolveMarkdownFileImage('notes/readme.md', 'images/animation.apng')).toEqual({
++            kind: 'local',
++            path: 'notes/images/animation.apng',
++        })
++    })
++})
+diff --git a/vendor/hapi/web/src/lib/markdown-file-assets.ts b/vendor/hapi/web/src/lib/markdown-file-assets.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..eed25267bbe27077dafb30eb2b313fc8f8b9473f
+--- /dev/null
++++ b/vendor/hapi/web/src/lib/markdown-file-assets.ts
+@@ -0,0 +1,148 @@
++import { classifyScheme } from '@/lib/markdown-uri-policy'
++import { hasKnownFileExtension, isKnownSpaHref, isWithinWorkspace } from '@/lib/markdown-href-policy'
++
++export const MAX_MARKDOWN_IMAGE_BYTES = 10 * 1024 * 1024
++
++const IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
++    apng: 'image/apng',
++    avif: 'image/avif',
++    bmp: 'image/bmp',
++    gif: 'image/gif',
++    ico: 'image/x-icon',
++    jpeg: 'image/jpeg',
++    jpg: 'image/jpeg',
++    png: 'image/png',
++    svg: 'image/svg+xml',
++    tif: 'image/tiff',
++    tiff: 'image/tiff',
++    webp: 'image/webp',
++}
++
++export type MarkdownAssetTarget =
++    | { kind: 'local'; path: string }
++    | { kind: 'remote'; href: string }
++    | { kind: 'uri'; href: string }
++    | { kind: 'anchor'; href: string }
++    | { kind: 'inert'; href: string }
++
++export interface MarkdownAssetResolutionOptions {
++    workspacePath?: string | null
++}
++
++function decodeHref(value: string): string {
++    try {
++        return decodeURIComponent(value)
++    } catch {
++        return value
++    }
++}
++
++function stripHrefMeta(value: string): string {
++    const hashIndex = value.indexOf('#')
++    const queryIndex = value.indexOf('?')
++    const cut = hashIndex < 0
++        ? queryIndex
++        : queryIndex < 0
++            ? hashIndex
++            : Math.min(hashIndex, queryIndex)
++    return cut < 0 ? value : value.slice(0, cut)
++}
++
++function hasScheme(value: string): boolean {
++    return /^[A-Za-z][A-Za-z0-9+.-]*:/.test(value)
++}
++
++function isWindowsAbsolutePath(value: string): boolean {
++    return /^[A-Za-z]:[\\/]/.test(value) || /^[A-Za-z]:%5[cC]/.test(value)
++}
++
++function isAbsolutePath(value: string): boolean {
++    return value.startsWith('/') || isWindowsAbsolutePath(value)
++}
++
++function normalizeLocalPath(currentFilePath: string, target: string): string | null {
++    const current = currentFilePath.replaceAll('\\', '/')
++    const rawTarget = target.replaceAll('\\', '/')
++    const absolute = rawTarget.startsWith('/') || /^[A-Za-z]:\//.test(rawTarget)
++    const currentAbsolute = current.startsWith('/') || /^[A-Za-z]:\//.test(current)
++    const baseParts = absolute ? [] : current.split('/').slice(0, -1)
++    const targetParts = rawTarget.split('/')
++    const parts = absolute ? [] : [...baseParts]
++    const rootBoundary = absolute
++        ? (/^[A-Za-z]:\//.test(rawTarget) ? 1 : 0)
++        : (currentAbsolute ? 1 : 0)
++
++    if (absolute && /^[A-Za-z]:\//.test(rawTarget)) {
++        parts.push(rawTarget.slice(0, 2))
++        targetParts.shift()
++    }
++
++    for (const part of targetParts) {
++        if (!part || part === '.') continue
++        if (part === '..') {
++            if (parts.length <= rootBoundary || (parts.length === 1 && /^[A-Za-z]:$/.test(parts[0]!))) {
++                return null
++            }
++            parts.pop()
++            continue
++        }
++        parts.push(part)
++    }
++
++    if (parts.length === 0) return absolute ? '/' : null
++    const joined = parts.join('/')
++    if (absolute && joined.length === 2 && /^[A-Za-z]:$/.test(joined)) return `${joined}/`
++    return absolute && !joined.startsWith('/') && !/^[A-Za-z]:/.test(joined)
++        ? `/${joined}`
++        : joined
++}
++
++function classifyTarget(currentFilePath: string, href: string, options: MarkdownAssetResolutionOptions = {}): MarkdownAssetTarget {
++    const raw = href.trim()
++    if (!raw) return { kind: 'inert', href }
++    if (raw.startsWith('#') || raw.startsWith('?')) return { kind: 'anchor', href: raw }
++    if (raw.startsWith('//') || /^https?:\/\//i.test(raw)) return { kind: 'remote', href: raw }
++    if (hasScheme(raw) && !isWindowsAbsolutePath(raw)) {
++        return classifyScheme(raw) === 'deny'
++            ? { kind: 'inert', href: raw }
++            : { kind: 'uri', href: raw }
++    }
++    if (isKnownSpaHref(raw)) return { kind: 'anchor', href: raw }
++
++    const decoded = decodeHref(stripHrefMeta(raw))
++    if (!decoded || decoded.startsWith('~/')) return { kind: 'inert', href: raw }
++    if (!hasKnownFileExtension(decoded) && !getMarkdownImageMimeType(decoded)) return { kind: 'inert', href: raw }
++
++    const absoluteTarget = isAbsolutePath(decoded)
++    const absoluteCurrent = isAbsolutePath(currentFilePath)
++    if (absoluteTarget && (!options.workspacePath || !isWithinWorkspace(decoded, options.workspacePath))) {
++        return { kind: 'inert', href: raw }
++    }
++    if (absoluteCurrent && !options.workspacePath) {
++        return { kind: 'inert', href: raw }
++    }
++
++    const path = normalizeLocalPath(currentFilePath, decoded)
++    if (!path) return { kind: 'inert', href: raw }
++    if (options.workspacePath && isAbsolutePath(path) && !isWithinWorkspace(path, options.workspacePath)) {
++        return { kind: 'inert', href: raw }
++    }
++    return { kind: 'local', path }
++}
++
++export function resolveMarkdownFileLink(currentFilePath: string, href: string, options?: MarkdownAssetResolutionOptions): MarkdownAssetTarget {
++    return classifyTarget(currentFilePath, href, options)
++}
++
++export function resolveMarkdownFileImage(currentFilePath: string, src: string, options?: MarkdownAssetResolutionOptions): MarkdownAssetTarget {
++    const target = classifyTarget(currentFilePath, src, options)
++    if (target.kind === 'uri' || (target.kind === 'local' && !getMarkdownImageMimeType(target.path))) {
++        return { kind: 'inert', href: src }
++    }
++    return target
++}
++
++export function getMarkdownImageMimeType(path: string): string | null {
++    const extension = path.split(/[./\\]/).pop()?.toLowerCase()
++    return extension ? IMAGE_MIME_BY_EXTENSION[extension] ?? null : null
++}
+diff --git a/vendor/hapi/web/src/lib/markdown-uri-policy.ts b/vendor/hapi/web/src/lib/markdown-uri-policy.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..cb43b68bad9be955e9ec7da1dbe740d8f6a16413
+--- /dev/null
++++ b/vendor/hapi/web/src/lib/markdown-uri-policy.ts
+@@ -0,0 +1,77 @@
++// ── Markdown URI scheme policy ──────────────────────────────────────────────
++//
++// Keep URL classification independent from the React Markdown components so
++// file-asset resolution can reuse the same security policy without creating a
++// component-to-library import cycle.
++
++const IANA_SAFE_SCHEMES: ReadonlySet<string> = new Set([
++    'http',
++    'https',
++    'irc',
++    'ircs',
++    'mailto',
++    'xmpp',
++])
++
++const DENY_SCHEMES: ReadonlySet<string> = new Set([
++    'javascript',
++    'data',
++    'vbscript',
++    'file',
++])
++
++/** Extract and normalize a URL scheme after decoding common bypass forms. */
++export function normalizedScheme(url: string): string | null {
++    let value = url.trimStart()
++    for (let i = 0; i < 2; i++) {
++        try {
++            const next = decodeURIComponent(value)
++            if (next === value) break
++            value = next
++        } catch {
++            break
++        }
++    }
++    const colonIndex = value.indexOf(':')
++    if (colonIndex <= 0) return null
++    return value.slice(0, colonIndex).replace(/[\x00-\x1F\x7F\s]/g, '').toLowerCase()
++}
++
++export function classifyScheme(url: string): 'iana' | 'deny' | 'custom' {
++    const scheme = normalizedScheme(url)
++    if (scheme === null) return 'deny'
++    if (DENY_SCHEMES.has(scheme)) return 'deny'
++    if (IANA_SAFE_SCHEMES.has(scheme)) return 'iana'
++    return 'custom'
++}
++
++export function isDeniedScheme(scheme: string): boolean {
++    return DENY_SCHEMES.has(scheme.toLowerCase())
++}
++
++/** Return true when href contains a scheme before any path/query delimiter. */
++export function hasScheme(href: string): boolean {
++    const colonIdx = href.indexOf(':')
++    if (colonIdx <= 0) return false
++    const boundaryIdx = href.search(/[/?#]/)
++    return boundaryIdx < 0 || colonIdx < boundaryIdx
++}
++
++export function isExternalHttpHref(href: string | null | undefined): boolean {
++    if (!href || !hasScheme(href)) return false
++    const colonIdx = href.indexOf(':')
++    const scheme = href.slice(0, colonIdx).toLowerCase()
++    return scheme === 'http' || scheme === 'https'
++}
++
++/** Strip only deny-listed schemes; preserve relative and custom URLs. */
++export function denyOnlyTransform(url: string): string {
++    if (!url) return url
++    const trimmed = url.trimStart()
++    const colonIdx = trimmed.indexOf(':')
++    const slashIdx = trimmed.search(/[/?#]/)
++    if (colonIdx < 0 || (slashIdx >= 0 && slashIdx < colonIdx)) {
++        return url
++    }
++    return classifyScheme(url) === 'deny' ? '' : url
++}
 diff --git a/vendor/hapi/web/src/lib/message-window-delivery.test.ts b/vendor/hapi/web/src/lib/message-window-delivery.test.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..3d266b3850eb8692a9e0b5ce785c908978bf4816

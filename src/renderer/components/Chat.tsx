@@ -847,7 +847,14 @@ export function Chat({
     )
       void restoreQueueEdit()
   }, [queueEdit, attachments.loading, connected, busy, attempt, editWorking])
-  const links = useMemo(() => ({ openSession, openFile }), [openSession, openFile])
+  const links = useMemo(
+    () => ({
+      openSession,
+      openFile,
+      files: { scope, sessionId: id, workspacePath: session?.metadata?.path },
+    }),
+    [openSession, openFile, scope, id, session?.metadata?.path],
+  )
   async function attachFiles(files: File[]) {
     if (latestDraft.current.pendingSchedule) return
     if (!files.length || busy || !connected || attempt || !session || attachments.loading) return

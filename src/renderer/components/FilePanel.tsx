@@ -99,9 +99,11 @@ export function FilePanel(props: {
               void client.invalidateQueries({ queryKey: ['session-directory', props.sessionId] })
             else void git.refetch()
             if (selected) {
-              void client.invalidateQueries({ queryKey: ['desktop-file', props.sessionId, selected.path] })
               void client.invalidateQueries({
-                queryKey: ['desktop-file-diff', props.sessionId, selected.path],
+                queryKey: ['desktop-file', props.scope, props.sessionId, selected.path],
+              })
+              void client.invalidateQueries({
+                queryKey: ['desktop-file-diff', props.scope, props.sessionId, selected.path],
               })
             }
           }}
@@ -118,6 +120,7 @@ export function FilePanel(props: {
           {...selected}
           sessionId={props.sessionId}
           scope={props.scope}
+          workspacePath={props.workspacePath}
           onBack={() => setSelected(null)}
           onOpenFile={(path) => setSelected({ path })}
           onAddToComposer={props.onAddToComposer}

@@ -949,7 +949,7 @@
   },
   "web/src/api/client.ts": {
     "upstream": "299d3161ed1e9e9d90b9a2b074c9381ab00c8e0b6654f184dfb9f8f13e85a54f",
-    "vendored": "99799070dcb12319a221202a17b94d13af71fe99745b2105b34b24e76efe758f"
+    "vendored": "59f7e734899591628f248815c2226656a050791ef8430e1519d74744b384bf5e"
   },
   "web/src/api/voice.ts": {
     "upstream": "a5d5c9f5faad1a2875c733fd4f4e963ada3572d348064fd4f3e9d832135dd25e",
@@ -1521,11 +1521,11 @@
   },
   "web/src/components/ImagePreview.test.tsx": {
     "upstream": "5dc7678a8715651ace5b60c96432b540f8001458b704fcbdb6724401d54bcc8a",
-    "vendored": "5dc7678a8715651ace5b60c96432b540f8001458b704fcbdb6724401d54bcc8a"
+    "vendored": "c3e8199d1b4d9d72319999490dfce7b866c4618798bf6120b4d472a0660ae52f"
   },
   "web/src/components/ImagePreview.tsx": {
     "upstream": "85fee92acb0706dd51f04b1d31ecf306bd9e5a1d100e7d9433b91d7866c342d9",
-    "vendored": "85fee92acb0706dd51f04b1d31ecf306bd9e5a1d100e7d9433b91d7866c342d9"
+    "vendored": "031df47f253ea1de585ebc847f103540c3653789117f8c25e1be4c8c812e2d0f"
   },
   "web/src/components/InstallPrompt.tsx": {
     "upstream": "409c51bda642f615a4e3e0d338f08bbea86a8b93ee4088a064016dd029cd02a4",
@@ -2209,7 +2209,7 @@
   },
   "web/src/components/icons.tsx": {
     "upstream": "f6ffdfa1ff3b90d4a49fbe0fb1581ef4b332acf4146dbd697043bf03ff0c8614",
-    "vendored": "f6ffdfa1ff3b90d4a49fbe0fb1581ef4b332acf4146dbd697043bf03ff0c8614"
+    "vendored": "7d69468f77452f93764b2cc170d5f6a0f1bfea2393681a5bbdd1d5128121c7f8"
   },
   "web/src/components/icons/CopilotIcon.tsx": {
     "upstream": "8f7af20e3dbab9cd897771715cca562eef82e4eaaf6fa158284b6d90727f7d0a",
@@ -3207,6 +3207,14 @@
     "upstream": "fa11e05c62f73dd7a9cb21a992918bb9da7f67f7c01effb2e75527b04c7d74e1",
     "vendored": "fa11e05c62f73dd7a9cb21a992918bb9da7f67f7c01effb2e75527b04c7d74e1"
   },
+  "web/src/lib/markdown-file-assets.test.ts": {
+    "upstream": null,
+    "vendored": "00f0aee321eeeee7e0f0d5566cccf3c29adfbf8be0a4538ad744153fa417adcd"
+  },
+  "web/src/lib/markdown-file-assets.ts": {
+    "upstream": null,
+    "vendored": "3e0635ff7490e9758a683d883a07ce60945ab9f1fbf959b3771fbddfa6fee822"
+  },
   "web/src/lib/markdown-href-policy.test.ts": {
     "upstream": "55f7a54db0f115e4902f756116d1167b2c6b3e8ba2fc778373dec55f7533ec30",
     "vendored": "55f7a54db0f115e4902f756116d1167b2c6b3e8ba2fc778373dec55f7533ec30"
@@ -3214,6 +3222,10 @@
   "web/src/lib/markdown-href-policy.ts": {
     "upstream": "b82ac9a799aee4d8a637e461a1f45d7f683d856d3992c6a3e772ff2fa5d3b23d",
     "vendored": "b82ac9a799aee4d8a637e461a1f45d7f683d856d3992c6a3e772ff2fa5d3b23d"
+  },
+  "web/src/lib/markdown-uri-policy.ts": {
+    "upstream": null,
+    "vendored": "1d91077f622021918aa9060c166af532e25a33ca5151446f11e88ce8b20d15f6"
   },
   "web/src/lib/message-window-delivery.test.ts": {
     "upstream": null,

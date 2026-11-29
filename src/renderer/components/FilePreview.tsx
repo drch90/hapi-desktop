@@ -15,7 +15,7 @@ import {
   isMarkdownFile,
   persistMarkdownPreviewMode,
 } from '@/lib/file-markdown-preview'
-import { api, fileErrorKey } from '../lib/api'
+import { createApi, fileErrorKey } from '../lib/api'
 import { MarkdownRenderer, LinkContext } from './Markdown'
 import { SaveFileButton } from './SaveFileButton'
 import { ContentDialog } from './ContentDialog'
@@ -26,6 +26,7 @@ import { VirtualTextContent } from './CodeBlock'
 export function FilePreview(props: {
   sessionId: string
   scope: string
+  workspacePath?: string
   path: string
   staged?: boolean
   onBack: () => void
@@ -46,8 +47,9 @@ export function FilePreview(props: {
   const scrollKey = `desktop:file-scroll:${props.scope}:${props.sessionId}:${props.path}:${props.staged}`
   const fileName = props.path.split('/').pop() || props.path
   const imageMime = resolveImageMimeType(props.path)
+  const api = useMemo(() => createApi(props.scope), [props.scope])
   const file = useQuery({
-    queryKey: ['desktop-file', props.sessionId, props.path],
+    queryKey: ['desktop-file', props.scope, props.sessionId, props.path],
     // File content can be tens of megabytes. Release it when the preview
     // closes rather than accumulating it in the default five-minute cache.
     gcTime: 0,
@@ -58,7 +60,7 @@ export function FilePreview(props: {
     },
   })
   const diff = useQuery({
-    queryKey: ['desktop-file-diff', props.sessionId, props.path, props.staged],
+    queryKey: ['desktop-file-diff', props.scope, props.sessionId, props.path, props.staged],
     gcTime: 0,
     queryFn: async () => {
       const result = await api.getGitDiffFile(props.sessionId, props.path, props.staged)
@@ -193,10 +195,18 @@ export function FilePreview(props: {
             )}
             <LinkContext.Provider
               value={{
+                files: {
+                  scope: props.scope,
+                  sessionId: props.sessionId,
+                  workspacePath: props.workspacePath,
+                  currentFile: props.path,
+                },
                 openSession: props.onOpenSession,
                 openFile: (path) =>
                   props.onOpenFile(
-                    path.startsWith('/') ? path : props.path.slice(0, props.path.lastIndexOf('/') + 1) + path,
+                    /^(?:\/|[a-z]:[\\/])/i.test(path)
+                      ? path
+                      : props.path.slice(0, props.path.lastIndexOf('/') + 1) + path,
                   ),
               }}
             >
@@ -277,7 +287,7 @@ export function FilePreview(props: {
         </Button>
         {file.isSuccess && (
           <SaveFileButton
-            source={{ kind: 'file', sessionId: props.sessionId, path: props.path }}
+            source={{ kind: 'file', scope: props.scope, sessionId: props.sessionId, path: props.path }}
             fileName={fileName}
           />
         )}
