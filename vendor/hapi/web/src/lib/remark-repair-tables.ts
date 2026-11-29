@@ -80,6 +80,21 @@ function padSeparatorLine(sepLine: string, targetCols: number): string | null {
 
 // ── String-level preprocessor ─────────────────────────────────────────────────
 
+interface SourceNode {
+    type: string
+    position?: Root['position']
+    children?: SourceNode[]
+}
+
+function collectLiteralLines(node: SourceNode, lines: Set<number>): void {
+    const { position } = node
+    if (position && (node.type === 'code' || (node.type === 'html' && position.end.line > position.start.line))) {
+        for (let line = position.start.line; line <= position.end.line; line++) lines.add(line)
+    } else {
+        node.children?.forEach(child => collectLiteralLines(child, lines))
+    }
+}
+
 /**
  * Scan raw markdown for broken table separators and pad them in-place.
  * This must run before any markdown parser sees the source, because
@@ -89,8 +104,13 @@ function padSeparatorLine(sepLine: string, targetCols: number): string | null {
  * never modified. Also preserves leading whitespace when replacing the
  * separator line so indented tables are not affected.
  */
-export function repairMarkdownTables(source: string): string {
+export function repairMarkdownTables(source: string, tree?: SourceNode): string {
+    if (!source.includes('|')) return source
     const lines = source.split('\n')
+    // The parsed tree also identifies indented/nested code and raw HTML blocks,
+    // where a table example and any apparent fence markers must stay literal.
+    const literalLines = new Set<number>()
+    if (tree) collectLiteralLines(tree, literalLines)
     let changed = false
     // Track fence character AND opening length: a ```` fence must not be closed
     // by ``` (GFM §4.5: closer must match the opening marker family AND be at
@@ -99,9 +119,10 @@ export function repairMarkdownTables(source: string): string {
     let fenceLength = 0
 
     for (let i = 0; i < lines.length; i++) {
+        if (literalLines.has(i + 1)) continue
         // Capture marker + everything after so we can check the closing-fence rule:
         // openers may have an info string (```ts), but closers must be whitespace-only.
-        const fenceMatch = lines[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
+        const fenceMatch = !tree && lines[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
         if (fenceMatch) {
             const ch = fenceMatch[1][0] as '`' | '~'
             const len = fenceMatch[1].length
@@ -116,7 +137,7 @@ export function repairMarkdownTables(source: string): string {
             continue
         }
         if (fenceChar !== null) continue
-        if (i === 0) continue
+        if (i === 0 || literalLines.has(i)) continue
 
         const sep = lines[i]
         if (!isSeparatorLine(sep)) continue
@@ -147,7 +168,7 @@ export default function remarkRepairTables(this: Processor) {
     const processor = this
     return (tree: Root, file: VFile) => {
         const original = String(file.value)
-        const repaired = repairMarkdownTables(original)
+        const repaired = repairMarkdownTables(original, tree)
         if (repaired === original) return
 
         // Re-parse with the repaired source so remark-gfm produces table nodes

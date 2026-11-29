@@ -184,8 +184,8 @@ export const MarkdownTree = memo(function MarkdownTree({ tree }: { tree: Root })
   }, [tree])
 })
 
-// Desktop links never navigate the privileged renderer. Markdown has no raw
-// HTML support and remote images cannot make hidden network requests.
+// Desktop links never navigate the privileged renderer. Raw HTML stays inert
+// and remote images cannot make hidden network requests.
 export const MarkdownRenderer = memo(function MarkdownRenderer({
   content,
   className,

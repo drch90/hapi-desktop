@@ -5033,7 +5033,7 @@ test('Markdown tables preserve alignment and scroll within a narrow chat pane', 
   const markdown = [
     '| 左对齐 | 居中 | 右对齐 | 文件 | 说明 | 状态 | 最后一列 |',
     '| :--- | :---: | ---: | --- | --- | --- | --- |',
-    '| a \\| b | **加粗** | 123.45 | `custom:office:qwen:32b` | [文档](https://example.com/guide) | 已完成 | 表格末尾 |',
+    '| a \\| b | **10号 Ultra**<br>*(AD1204U)* | 123.45 | `custom:office:qwen:32b` | [文档](https://example.com/guide) | 已完成 | 表格末尾 |',
   ].join('\n')
   server.messages.set('design', [fixtureMessage('table', 1, markdown)])
   await page.getByTestId('session-design').click()
@@ -5041,8 +5041,10 @@ test('Markdown tables preserve alignment and scroll within a narrow chat pane', 
   const table = chat.getByRole('table')
   await expect(table.getByRole('cell')).toHaveCount(7)
   await expect(table.getByRole('cell').first()).toHaveText('a | b')
+  await expect(table.getByRole('cell').nth(1)).toHaveJSProperty('innerText', '10号 Ultra\n(AD1204U)')
   await expect(table.getByRole('columnheader').nth(1)).toHaveCSS('text-align', 'center')
   await expect(table.getByRole('cell').nth(2)).toHaveCSS('text-align', 'right')
+  await table.locator('..').screenshot({ path: test.info().outputPath('table-breaks.png') })
   await page.evaluate(() => window.desktop.updateSettings({ fontSize: 'extra-large', theme: 'dark' }))
   await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(920, 640))
   await page.getByRole('button', { name: '双栏分屏', exact: true }).click()
@@ -5064,6 +5066,7 @@ test('Markdown tables preserve alignment and scroll within a narrow chat pane', 
   const tableWidth = await wrapper.evaluate((element) => element.scrollWidth)
   await chat.getByRole('button', { name: '分享', exact: true }).click()
   const share = page.getByRole('dialog')
+  await expect(share.getByRole('cell').nth(1)).toHaveJSProperty('innerText', '10号 Ultra\n(AD1204U)')
   await share.getByRole('button', { name: '复制', exact: true }).last().click()
   await expect
     .poll(() => electron.evaluate(({ clipboard }) => clipboard.readImage().getSize().width), {
@@ -5159,6 +5162,7 @@ test('Markdown math, tasks, headings and footnotes render in messages and file p
     '$$\n' + formula + '\n$$',
     '```latex\n\\[source only\\]\n```',
     '参考[^note]。',
+    '其**额定功率（W）**及说明。按 <kbd>Esc</kbd>。',
     '[公式文档](docs/math.md)',
     '[^note]: 脚注内容。',
   ].join('\n\n')
@@ -5169,6 +5173,7 @@ test('Markdown math, tasks, headings and footnotes render in messages and file p
   await expect(chat.locator('.katex')).toHaveCount(3)
   await expect(chat.locator('.katex-display')).toHaveCount(2)
   await expect(chat.locator('.katex-error')).toHaveCount(0)
+  await expect(chat.locator('strong').filter({ hasText: '额定功率（W）' })).toBeVisible()
   await expect(chat.locator('.markdown')).toContainText('价格 $200/mo 和 $80；~home~')
   await expect(chat.getByRole('heading', { level: 4 })).toHaveCSS('font-weight', '600')
   await expect(chat.getByRole('heading', { level: 6 })).toHaveCSS('font-weight', '600')
@@ -5205,6 +5210,7 @@ test('Markdown math, tasks, headings and footnotes render in messages and file p
   ).toBeLessThanOrEqual(1)
   await chat.getByRole('link', { name: '公式文档', exact: true }).click()
   await expect(page.locator('.file-preview .katex')).toHaveCount(3)
+  await expect(page.locator('.file-preview kbd')).toHaveText('Esc')
   // Share renders the same math locally and retains the original Markdown for text copying.
   await chat.locator('.message-actions').getByRole('button', { name: '复制', exact: true }).click()
   await expect.poll(() => electron.evaluate(({ clipboard }) => clipboard.readText())).toBe(markdown)

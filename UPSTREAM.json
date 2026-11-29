@@ -39,7 +39,8 @@
     "Align HAPI v0.36.4 additive metadata, question limits and presentation, round statistics, OpenCode default effort and DSH runtime effort; distinguish system notices and render Cursor model error events while retaining desktop IPC, draft safety, history windows and article layout",
     "Backport v0.36.7 derived work, multi-job heartbeat and session translation metadata without loosening strict event validation",
     "Extend live-aware session reads with equal-clock activity verification and bounded versioned patch retention before the first snapshot; retain newer cached values",
-    "Account-scoped translation controls and original-text message, outline and queued-edit adapters"
+    "Account-scoped translation controls and original-text message, outline and queued-edit adapters",
+    "Respect parsed code and HTML block boundaries when repairing Markdown table delimiters"
   ],
   "notice": "HAPI includes work derived from Happy (https://github.com/slopus/happy). Preserve original notices.",
   "backports": [

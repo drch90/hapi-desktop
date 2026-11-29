@@ -1,3 +1,4 @@
+import type { Root } from 'mdast'
 import type { Processor } from 'unified'
 import { repairMarkdownTables } from './remark-repair-tables'
 
@@ -6,10 +7,7 @@ interface MarkdownNode {
     value?: string
     children?: MarkdownNode[]
     data?: unknown
-    position?: {
-        start: { offset?: number }
-        end: { offset?: number }
-    }
+    position?: Root['position']
     referenceType?: string
 }
 
@@ -507,7 +505,7 @@ export default function remarkLatexBracketMath(this: Processor) {
         // Replace each bracket-delimited formula with private-use tokens, parse
         // the safe source, then restore the formula as an AST math node. A
         // token on empty formula lines keeps Markdown from splitting a match.
-        const source = repairMarkdownTables(file.value)
+        const source = repairMarkdownTables(file.value, tree)
         const sourceTree = source === file.value
             ? tree
             : processor.parse(source) as MarkdownNode

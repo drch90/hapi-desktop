@@ -19176,6 +19176,107 @@ index b526b04044f53ed7b79d3bae722ecc308e74120d..225a6e86c1df36f1997a8db170c4e41a
 +    markMessagesDispatching(sessionId, dispatchingLocalIds.filter(unchanged))
 +    reconcileQueuedLocalIds(sessionId, candidateLocalIds.filter(unchanged), [...queuedLocalIds, ...indeterminateLocalIds, ...dispatchingLocalIds])
  }
+diff --git a/vendor/hapi/web/src/lib/remark-latex-bracket-math.ts b/vendor/hapi/web/src/lib/remark-latex-bracket-math.ts
+index 8f3ac1a43513678618ae1e5415f34dcd7267c379..b6ccca99aeaedfbd7438e9a4e30e970b0275e9d0 100644
+--- a/vendor/hapi/web/src/lib/remark-latex-bracket-math.ts
++++ b/vendor/hapi/web/src/lib/remark-latex-bracket-math.ts
+@@ -1,3 +1,4 @@
++import type { Root } from 'mdast'
+ import type { Processor } from 'unified'
+ import { repairMarkdownTables } from './remark-repair-tables'
+ 
+@@ -6,10 +7,7 @@ interface MarkdownNode {
+     value?: string
+     children?: MarkdownNode[]
+     data?: unknown
+-    position?: {
+-        start: { offset?: number }
+-        end: { offset?: number }
+-    }
++    position?: Root['position']
+     referenceType?: string
+ }
+ 
+@@ -507,7 +505,7 @@ export default function remarkLatexBracketMath(this: Processor) {
+         // Replace each bracket-delimited formula with private-use tokens, parse
+         // the safe source, then restore the formula as an AST math node. A
+         // token on empty formula lines keeps Markdown from splitting a match.
+-        const source = repairMarkdownTables(file.value)
++        const source = repairMarkdownTables(file.value, tree)
+         const sourceTree = source === file.value
+             ? tree
+             : processor.parse(source) as MarkdownNode
+diff --git a/vendor/hapi/web/src/lib/remark-repair-tables.ts b/vendor/hapi/web/src/lib/remark-repair-tables.ts
+index 2d47e645eaecfae172ffaad9b32b49a3eb7b94ab..03da3394399ddd1fb12541db57ca12d016ef45e3 100644
+--- a/vendor/hapi/web/src/lib/remark-repair-tables.ts
++++ b/vendor/hapi/web/src/lib/remark-repair-tables.ts
+@@ -80,6 +80,21 @@ function padSeparatorLine(sepLine: string, targetCols: number): string | null {
+ 
+ // ── String-level preprocessor ─────────────────────────────────────────────────
+ 
++interface SourceNode {
++    type: string
++    position?: Root['position']
++    children?: SourceNode[]
++}
++
++function collectLiteralLines(node: SourceNode, lines: Set<number>): void {
++    const { position } = node
++    if (position && (node.type === 'code' || (node.type === 'html' && position.end.line > position.start.line))) {
++        for (let line = position.start.line; line <= position.end.line; line++) lines.add(line)
++    } else {
++        node.children?.forEach(child => collectLiteralLines(child, lines))
++    }
++}
++
+ /**
+  * Scan raw markdown for broken table separators and pad them in-place.
+  * This must run before any markdown parser sees the source, because
+@@ -89,8 +104,13 @@ function padSeparatorLine(sepLine: string, targetCols: number): string | null {
+  * never modified. Also preserves leading whitespace when replacing the
+  * separator line so indented tables are not affected.
+  */
+-export function repairMarkdownTables(source: string): string {
++export function repairMarkdownTables(source: string, tree?: SourceNode): string {
++    if (!source.includes('|')) return source
+     const lines = source.split('\n')
++    // The parsed tree also identifies indented/nested code and raw HTML blocks,
++    // where a table example and any apparent fence markers must stay literal.
++    const literalLines = new Set<number>()
++    if (tree) collectLiteralLines(tree, literalLines)
+     let changed = false
+     // Track fence character AND opening length: a ```` fence must not be closed
+     // by ``` (GFM §4.5: closer must match the opening marker family AND be at
+@@ -99,9 +119,10 @@ export function repairMarkdownTables(source: string): string {
+     let fenceLength = 0
+ 
+     for (let i = 0; i < lines.length; i++) {
++        if (literalLines.has(i + 1)) continue
+         // Capture marker + everything after so we can check the closing-fence rule:
+         // openers may have an info string (```ts), but closers must be whitespace-only.
+-        const fenceMatch = lines[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
++        const fenceMatch = !tree && lines[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
+         if (fenceMatch) {
+             const ch = fenceMatch[1][0] as '`' | '~'
+             const len = fenceMatch[1].length
+@@ -116,7 +137,7 @@ export function repairMarkdownTables(source: string): string {
+             continue
+         }
+         if (fenceChar !== null) continue
+-        if (i === 0) continue
++        if (i === 0 || literalLines.has(i)) continue
+ 
+         const sep = lines[i]
+         if (!isSeparatorLine(sep)) continue
+@@ -147,7 +168,7 @@ export default function remarkRepairTables(this: Processor) {
+     const processor = this
+     return (tree: Root, file: VFile) => {
+         const original = String(file.value)
+-        const repaired = repairMarkdownTables(original)
++        const repaired = repairMarkdownTables(original, tree)
+         if (repaired === original) return
+ 
+         // Re-parse with the repaired source so remark-gfm produces table nodes
 diff --git a/vendor/hapi/web/src/lib/sessionDetailRead.ts b/vendor/hapi/web/src/lib/sessionDetailRead.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..d2cd68d947b849217bb547f5e595eae12025c30b

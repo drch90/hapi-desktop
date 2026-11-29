@@ -3325,7 +3325,7 @@
   },
   "web/src/lib/remark-latex-bracket-math.ts": {
     "upstream": "7adc2c9aae762ff43a497b0a82a6beefd36281ee7e9654d2120d2271a0054248",
-    "vendored": "7adc2c9aae762ff43a497b0a82a6beefd36281ee7e9654d2120d2271a0054248"
+    "vendored": "1732be8f7e48e227be4798d83c3527ddb05e6561774dda0d192c3828ae7cb433"
   },
   "web/src/lib/remark-non-https-autolink.test.ts": {
     "upstream": "d7d609315c85eed0ad61205e997eb051631b20eeb5fa37cb6b2fa09bd8442403",
@@ -3341,7 +3341,7 @@
   },
   "web/src/lib/remark-repair-tables.ts": {
     "upstream": "9add5f350610cc4f62d20b11e45e96f381138f1104df12965ea4ac2cc768ee63",
-    "vendored": "9add5f350610cc4f62d20b11e45e96f381138f1104df12965ea4ac2cc768ee63"
+    "vendored": "d37fa81f28f07bbedfefec33c97b02c2a0666048c7065ae9ef2e604e50d40aa4"
   },
   "web/src/lib/remark-session-path-links.test.ts": {
     "upstream": "40d3ad1a7d2baf560b7f8f889fc48047af66e5dffe4bd57865dc6eefd3967efa",

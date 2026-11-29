@@ -51,7 +51,7 @@ node scripts/limit-cpu.mjs bun run --cwd ../hapi build:single-exe
 bun run package:win
 ```
 
-打包后的暂存路径为 `build/HAPI-Desktop-1.0.26-win-x64-setup.exe`，完成下方校验后保留归档路径 `build/v1.0.26/HAPI-Desktop-1.0.26-win-x64-setup.exe` 并自动清理暂存副本。版本取自 `package.json`。Linux 打包使用 electron-builder 26.15.3 的跨平台 NSIS uninstaller reader；升级 builder 时需重新验证该适配。可用 `HAPI_ELECTRON_DIST` 指向经过校验的 Electron Windows zip。当前未配置代码签名或自动更新。
+打包后的暂存路径为 `build/HAPI-Desktop-1.0.27-win-x64-setup.exe`，完成下方校验后保留归档路径 `build/v1.0.27/HAPI-Desktop-1.0.27-win-x64-setup.exe` 并自动清理暂存副本。版本取自 `package.json`。Linux 打包使用 electron-builder 26.15.3 的跨平台 NSIS uninstaller reader；升级 builder 时需重新验证该适配。可用 `HAPI_ELECTRON_DIST` 指向经过校验的 Electron Windows zip。当前未配置代码签名或自动更新。
 
 需要归档并验证安装包时，安装 7-Zip 并保证 `7z` 在 PATH 中；使用 [安装包校验脚本](../scripts/verify-package.mjs) 按以下顺序执行。版本取自 `package.json`，记录摘要时若文件已存在会停止，避免覆盖旧证据。
 
@@ -67,10 +67,10 @@ node scripts/limit-cpu.mjs node scripts/verify-package.mjs verify
 
 ## 轻量覆盖升级
 
-能兼容已有安装的新版本默认同时交付轻量 ZIP，包含应用资源、版本与摘要、升级／恢复脚本和说明。1.0.26 的覆盖包以已验证的 1.0.25 完整安装包为基础。
+能兼容已有安装的新版本默认同时交付轻量 ZIP，包含应用资源、版本与摘要、升级／恢复脚本和说明。1.0.27 的覆盖包以已验证的 1.0.26 完整安装包为基础。
 
 ```sh
-bun run package:overlay --from 1.0.25
+bun run package:overlay --from 1.0.26
 ```
 
 [生成脚本](../scripts/overlay/package.mjs) 从两份已验证安装包提取文件，要求 Electron 版本、可执行代码与 `app.asar` 之外的文件完全兼容，并检查 ASAR 校验策略。仅 PE 版本和 ASAR 摘要等资源可不同；脚本不会关闭校验。条件不满足时使用完整安装包。新资源逐项与已测试的 `out/` 核对；连续使用轻量包时，保留并验证原始可执行程序的兼容身份。
@@ -91,7 +91,7 @@ node scripts/limit-cpu.mjs node --test scripts/overlay/*.test.mjs scripts/cleanu
 
 轻量包验证成功后也自动运行同一清理流程，独立保留最新两份已验证轻量 ZIP，清理更早的轻量 ZIP。即使相应完整安装包已被清理，轻量包仍按自身校验记录识别；当前轻量包损坏时停止清理，未知或损坏的历史轻量包保留并报告原因。
 
-所有版本的说明、SHA-256、源码摘要、补丁、日志、覆盖基础关系和验证记录继续保留；删除清单与执行结果写入 `build/cleanup-reports/`。更早版本说明中的本机产物路径属于历史记录，其二进制可能已按保留规则清理。本次产物位置与摘要见 [1.0.26 安装包记录](release-notes/v1.0.26.md#本机安装包)。
+所有版本的说明、SHA-256、源码摘要、补丁、日志、覆盖基础关系和验证记录继续保留；删除清单与执行结果写入 `build/cleanup-reports/`。更早版本说明中的本机产物路径属于历史记录，其二进制可能已按保留规则清理。本次产物位置与摘要见 [1.0.27 安装包记录](release-notes/v1.0.27.md#本机安装包)。
 
 补做清理可以先预览，再执行：
 
@@ -106,7 +106,7 @@ bun run cleanup:build --apply
 
 当前仓库已移除 `.github/workflows/desktop.yml`。普通分支、PR 和版本标签均不再触发该工作流；构建、类型检查、单元和 Electron 验证按本指南在本地完成。公开发布状态以 [Releases](https://github.com/drch90/hapi-desktop/releases) 为准。
 
-当前源码使用 1.0.26 版本号，支持预览聊天中的工作区图片。本次本机安装包与覆盖包的位置、校验及 SHA-256 见 [版本说明](release-notes/v1.0.26.md)。更新客户端后生效。
+当前源码使用 1.0.27 版本号，支持聊天表格内换行和 HTML 代码示例。本次本机安装包与覆盖包的位置、校验及 SHA-256 见 [版本说明](release-notes/v1.0.27.md)。更新客户端后生效。
 
 本地 Electron 界面测试失败时，`test-results/` 保留 Playwright trace 和失败页面上下文。历史自动测试工作流的排错说明见 [CI 排错记录](ci-troubleshooting.md)。
 
