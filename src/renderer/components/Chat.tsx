@@ -487,9 +487,9 @@ export function Chat({
       replaceSession(id, to)
     }).catch(() => {})
   }
-  async function send(retry = false, deliveryMode: MessageDeliveryMode = 'queue') {
+  async function send(retry = false, deliveryMode: MessageDeliveryMode | 'default' = 'default') {
     if (scratchlistOpen && !latestDraft.current.pendingSchedule && !retry) {
-      if (deliveryMode === 'queue') await parkDraft()
+      if (deliveryMode !== 'steer') await parkDraft()
       return
     }
     if (
@@ -569,11 +569,17 @@ export function Chat({
       const uploaded = await attachments.prepare(target, selectedAttachments)
       if (retry && target !== id && uploaded.length !== (attempt?.attachments?.length ?? 0))
         throw new Error('UPLOAD_FAILED')
+      // A confirmed-absent retry keeps its identity, but never repeats an automatic
+      // or explicit steer. Commands and schedules always retain queue semantics.
+      const requestedMode =
+        retry || isComposerCommand(submitted.text, commandContext) ? 'queue' : deliveryMode
+      const resolvedMode = await scopedApi.resolveSendDeliveryMode(requestedMode, scheduledAt)
       outgoing =
         retry && attempt
           ? {
               ...attempt,
               status: 'unconfirmed',
+              deliveryMode: resolvedMode,
               attachments:
                 target !== id
                   ? uploaded
@@ -587,7 +593,7 @@ export function Chat({
               createdAt: submittedAt,
               status: 'unconfirmed',
               ...(uploaded.length ? { attachments: uploaded } : {}),
-              deliveryMode,
+              deliveryMode: resolvedMode,
               draftRevision: submitted.revision,
               ...(scheduledAt !== null ? { scheduledAt } : {}),
             }
@@ -600,7 +606,7 @@ export function Chat({
         outgoing.localId,
         outgoing.attachments,
         outgoing.scheduledAt,
-        outgoing.deliveryMode ?? deliveryMode,
+        outgoing.deliveryMode ?? 'queue',
       )
       await attachments.clearSent(outgoing.attachments?.map((item) => item.id) ?? [])
       storeAttempt(scope, id, null, outgoing.localId)
@@ -1664,6 +1670,24 @@ export function Chat({
                       {t('Insert into current turn')}
                     </Button>
                   )}
+                {session?.active && hasForegroundWork(session) && !scratchlistOpen && !pendingSchedule && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={
+                      !connected ||
+                      busy ||
+                      editWorking ||
+                      (!draft.text.trim() && !attachments.items.length) ||
+                      !attachments.ready ||
+                      Boolean(attempt)
+                    }
+                    onClick={() => void send(false, 'queue')}
+                  >
+                    {t('Queue for next turn')}
+                  </Button>
+                )}
                 {session?.active && (
                   <Button
                     type="button"
@@ -1690,6 +1714,11 @@ export function Chat({
                 <Button
                   type="submit"
                   size="sm"
+                  title={
+                    !routesToScratchlist && !pendingSchedule
+                      ? t('Send using the Hub default: Queue or Steer.')
+                      : undefined
+                  }
                   className={routesToScratchlist ? 'composer-park-button' : undefined}
                   disabled={
                     !connected ||

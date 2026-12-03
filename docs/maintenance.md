@@ -28,6 +28,8 @@ Hub → runner / CLI
 | 设置、登录信息、旧设置丢失 | [storage.ts](../src/main/storage.ts)、[policy.ts](../src/shared/policy.ts) | `storage.test.ts`、`state.test.ts` |
 | 标签、分栏、草稿归属 | [Tabs.tsx](../src/renderer/components/Tabs.tsx)、[workspace.ts](../src/renderer/lib/workspace.ts) | `state.test.ts`、标签 Electron 用例 |
 | 会话列表、搜索、目录分组 | [sessionList.ts](../src/renderer/lib/sessionList.ts)、[SessionSearch.tsx](../src/renderer/components/SessionSearch.tsx)、[SessionWorkspaceGroup.tsx](../src/renderer/components/SessionWorkspaceGroup.tsx) | `session-search.test.tsx`、列表 Electron 用例 |
+| 主会话/成员分组、解散失败重试 | [SessionPeerGroup.tsx](../src/renderer/components/session-groups/SessionPeerGroup.tsx)、[DissolveSessionGroup.tsx](../src/renderer/components/session-groups/DissolveSessionGroup.tsx)、[groupArchive.ts](../src/renderer/lib/groupArchive.ts) | `session-groups.test.ts`、`upstream-v0370.e2e.ts` |
+| Hub 默认发送策略、显式排队、磁盘健康 | 共享 [API 客户端](../vendor/hapi/web/src/api/client.ts)、[Chat.tsx](../src/renderer/components/Chat.tsx)、[MachineHealth.tsx](../src/renderer/components/MachineHealth.tsx) | `followup-delivery.test.ts`、`upstream-v0370.test.ts`、`upstream-v0370.e2e.ts` |
 | 发送、重复发送、送达不明 | [outbox.ts](../src/renderer/lib/outbox.ts)、[SendRecoveryNotice.tsx](../src/renderer/components/SendRecoveryNotice.tsx)、[recovery.ts](../src/renderer/lib/recovery.ts)、[Chat.tsx](../src/renderer/components/Chat.tsx) | `state.test.ts`、`send-recovery.test.ts`、`send-recovery.e2e.ts` |
 | `/` 开头文本、命令补全与优先插入 | [composerCommands.ts](../src/renderer/lib/composerCommands.ts)、[useComposerSuggestions.ts](../src/renderer/lib/useComposerSuggestions.ts)、[Chat.tsx](../src/renderer/components/Chat.tsx) | `composer-commands.test.ts`、命令/优先插入 Electron 用例 |
 | 排队、编辑、暂存与附件 | [queueEdit.ts](../src/renderer/lib/queueEdit.ts)、[composerPark.ts](../src/renderer/lib/composerPark.ts)、[useAttachments.ts](../src/renderer/lib/useAttachments.ts)、对应具名组件 | `composer-park.test.ts`、`alignment.e2e.ts`、队列/附件 Electron 用例 |
@@ -42,7 +44,7 @@ Hub → runner / CLI
 | 文件、图片与导出 | [FilePreview.tsx](../src/renderer/components/FilePreview.tsx)、[MarkdownImage.tsx](../src/renderer/components/MarkdownImage.tsx)、[SaveFileButton.tsx](../src/renderer/components/SaveFileButton.tsx)、[image-export.ts](../src/main/image-export.ts) | `file-preview.test.tsx`、`media.test.tsx`、`markdown-images.test.tsx`、`markdown-images.e2e.ts`、`markdown-share.test.tsx` |
 | 上游升级、接口不兼容 | [vendor 规范](../vendor/AGENTS.md)、[对齐记录](upstream-alignment.md)、[补丁刷新](../scripts/refresh-upstream-patch.mjs) | 来源重放、共享契约、受影响 Electron 用例 |
 | 打包或 CI 失败 | [package.json](../package.json)、[package-win.mjs](../scripts/package-win.mjs)、[verify-package.mjs](../scripts/verify-package.mjs)、[CI 排查](ci-troubleshooting.md) | 构建、版本与包校验；系统行为另做 Windows 验证 |
-| 轻量覆盖升级、备份与恢复 | [覆盖包生成](../scripts/overlay/package.mjs)、[兼容性核对](../scripts/overlay/artifacts.mjs)、[升级脚本](../scripts/overlay/Update.ps1)、[使用说明](usage.md#轻量覆盖升级) | `scripts/overlay/*.test.mjs`、完整包及覆盖包校验 |
+| 轻量覆盖升级、备份与恢复 | [覆盖包生成](../scripts/overlay/package.mjs)、[兼容性核对](../scripts/overlay/artifacts.mjs)、[升级脚本](../scripts/overlay/Update.ps1)、[实际 ZIP 验证](../scripts/overlay/smoke.mjs)、[使用说明](usage.md#轻量覆盖升级) | `scripts/overlay/*.test.mjs`、`scripts/overlay/smoke.mjs`、完整包及覆盖包校验 |
 | 本机产物占用、版本交付后清理 | [cleanup-builds.mjs](../scripts/cleanup-builds.mjs)、[产物保留规则](development.md#本地产物保留与清理) | `scripts/cleanup-builds.test.mjs`、`scripts/release.test.mjs`；保留安装包的摘要与清理记录 |
 
 测试文件名在 `tests/` 下查找，共享测试另按配置定位。表中是起点，不能据此跳过实际调用方和适用目录规范。

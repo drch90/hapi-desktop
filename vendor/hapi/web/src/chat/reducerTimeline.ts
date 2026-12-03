@@ -6,6 +6,52 @@ import { collectTitleChanges, ensureToolBlock, extractTitleFromChangeTitleInput,
 import { isSubagentToolName } from '@/chat/subagentTool'
 import { asString, isObject } from '@hapi/protocol'
 
+/** PTY summaries arrive once per model call; keep the whole response's totals.
+ * ACP summaries already cover a round and continue to replace the footer. */
+function mergeAgyRequestSummary(previous: RoundSummary | undefined, next: RoundSummary): RoundSummary {
+    if (next.provider !== 'agy' || next.agyRequestIds?.length !== 1
+        || previous?.provider !== 'agy' || !previous.agyRequestIds?.length) return next
+    if (previous.agyRequestIds.includes(next.agyRequestIds[0]!)) return previous
+    const agyUsage = { ...previous.agyUsage }
+    for (const [key, value] of Object.entries(next.agyUsage ?? {})) {
+        if (value === undefined) continue
+        const field = key as keyof typeof agyUsage
+        const total = (agyUsage[field] ?? 0) + value
+        if (Number.isSafeInteger(total)) agyUsage[field] = total
+        else delete agyUsage[field]
+    }
+    return {
+        provider: 'agy', agyUsage,
+        agyRequestIds: [...previous.agyRequestIds, ...next.agyRequestIds],
+        modelUsage: { ...previous.modelUsage, ...next.modelUsage },
+        numTurns: (previous.numTurns ?? 1) + (next.numTurns ?? 1),
+    }
+}
+
+type SummaryTargetBlock = Exclude<ChatBlock, UserTextBlock | AgentEventBlock>
+
+function latestSummaryTarget(blocks: ChatBlock[]): SummaryTargetBlock | undefined {
+    let target: SummaryTargetBlock | undefined
+    for (let index = blocks.length - 1; index >= 0; index -= 1) {
+        const block = blocks[index]!
+        if (block.kind === 'user-text' || (block.kind === 'cli-output' && block.source === 'user')) break
+        // Skip trailing notices, but never cross a rendered response boundary.
+        if (block.kind === 'agent-event') {
+            if (target) break
+            continue
+        }
+        target = block
+    }
+    return target
+}
+
+type AgentRunTiming = { turnId: string; status: string; nativeStart: boolean; nativeFinish: boolean; startedAt: number | null; completedAt: number | null }
+
+function applyAgentRunTiming(block: ToolCallBlock, timing: AgentRunTiming): void {
+    block.tool = { ...block.tool, startedAt: timing.startedAt, completedAt: timing.completedAt,
+        startUnavailable: timing.startedAt === null }
+}
+
 /**
  * A question tool call's own input can predate what limits its answers (agy
  * learns whether free text is allowed only when the form arrives), so take
@@ -369,11 +415,20 @@ export function reduceTimeline(
     const toolBlocksById = new Map<string, ToolCallBlock>()
     const agentRunBlocksByCardId = new Map<string, ToolCallBlock>()
     const agentRunCardByAgentId = new Map<string, string>()
+    const agentRunTimingByAgentId = new Map<string, AgentRunTiming>()
     const agentRunTraceMessagesByCardId = new Map<string, TracedMessage[]>()
     const pendingAgentRunCardByFingerprint = new Map<string, string>()
     const textBlocksByStreamId = new Map<string, AgentTextBlock>()
     const reasoningBlocksByStreamId = new Map<string, AgentReasoningBlock>()
     let hasReadyEvent = false
+    let pendingAgySummary: RoundSummary | undefined
+    const flushPendingAgySummary = () => {
+        if (!pendingAgySummary) return
+        const target = latestSummaryTarget(blocks)
+        if (!target) return
+        target.roundSummary = mergeAgyRequestSummary(target.roundSummary, pendingAgySummary)
+        pendingAgySummary = undefined
+    }
 
     const ensureAgentRunBlock = (
         cardId: string,
@@ -544,6 +599,8 @@ export function reduceTimeline(
     }
 
     for (const msg of messages) {
+        flushPendingAgySummary()
+        if (msg.role === 'user') pendingAgySummary = undefined
         if (msg.role === 'event') {
             if (msg.content.type === 'ready') {
                 hasReadyEvent = true
@@ -586,28 +643,9 @@ export function reduceTimeline(
             }
             if (msg.content.type === 'turn-summary') {
                 const summary = msg.content.summary as RoundSummary
-                type SummaryTargetBlock = Exclude<ChatBlock, UserTextBlock | AgentEventBlock>
-                const isSummaryTarget = (block: ChatBlock): block is SummaryTargetBlock =>
-                    block.kind !== 'user-text'
-                    && block.kind !== 'agent-event'
-                    && !(block.kind === 'cli-output' && block.source === 'user')
-                let firstIndex = -1
-                for (let index = blocks.length - 1; index >= 0; index -= 1) {
-                    const block = blocks[index]
-                    if (block.kind === 'user-text' || (block.kind === 'cli-output' && block.source === 'user')) break
-                    // Ignore trailing notices, but never cross a rendered response
-                    // boundary after locating the latest assistant group.
-                    if (block.kind === 'agent-event') {
-                        if (firstIndex !== -1) break
-                        continue
-                    }
-                    if (!isSummaryTarget(block)) break
-                    firstIndex = index
-                }
-                if (firstIndex !== -1) {
-                    const summaryTarget = blocks[firstIndex]
-                    if (isSummaryTarget(summaryTarget)) summaryTarget.roundSummary = summary
-                }
+                const target = latestSummaryTarget(blocks)
+                if (target) target.roundSummary = mergeAgyRequestSummary(target.roundSummary, summary)
+                else if (summary.agyRequestIds?.length) pendingAgySummary = mergeAgyRequestSummary(pendingAgySummary, summary)
                 continue
             }
             if (msg.content.type === 'turn-duration') {
@@ -709,27 +747,31 @@ export function reduceTimeline(
                 if (agentId) {
                     agentRunCardByAgentId.set(agentId, cardId)
                 }
+                let timing = agentId ? agentRunTimingByAgentId.get(agentId) : undefined
+                if (timing) applyAgentRunTiming(block, timing)
 
                 if (msg.content.type === 'agent-run-start') {
-                    const status = getEventString(event, 'status') ?? 'running'
+                    const status = timing?.status ?? getEventString(event, 'status') ?? 'running'
                     const startedAt = getAgentRunStartedAt(event) ?? msg.createdAt
                     patchAgentRunInput(block, {
                         agentId,
                         agentStatus: status,
-                        statusText: getEventString(event, 'statusText') ?? getEventString(event, 'status_text') ?? 'Starting',
+                        statusText: timing ? status : getEventString(event, 'statusText') ?? getEventString(event, 'status_text') ?? 'Starting',
                         ...getAgentRunDisplayPatch(event)
                     })
                     const nextState = mapAgentRunStatusToToolState(status)
                     block.tool = { ...block.tool, state: nextState }
-                    if (nextState === 'running') {
+                    if (nextState === 'running' && !timing) {
                         setEarliestStartedAt(block, startedAt)
                     }
                     continue
                 }
 
                 if (msg.content.type === 'agent-run-update') {
-                    const status = getEventString(event, 'status') ?? 'running'
-                    const nextState = mapAgentRunStatusToToolState(status)
+                    const agentTurnId = getEventString(event, 'agentTurnId')
+                    let status = timing && !agentTurnId
+                        ? timing.status : getEventString(event, 'status') ?? 'running'
+                    let nextState = mapAgentRunStatusToToolState(status)
                     const startedAt = getAgentRunStartedAt(event)
                     if (
                         shouldIgnoreAgentRunNonTerminalUpdateAfterTerminal(block, nextState, event)
@@ -737,19 +779,48 @@ export function reduceTimeline(
                     ) {
                         continue
                     }
+                    if (agentId && agentTurnId) {
+                        const previous = timing?.turnId === agentTurnId ? timing : undefined
+                        const previousTerminal = previous && isTerminalAgentRunState(mapAgentRunStatusToToolState(previous.status))
+                        const delayedStart = previousTerminal && isNonTerminalAgentRunState(nextState)
+                        if (delayedStart) { status = previous.status; nextState = mapAgentRunStatusToToolState(status) }
+                        const unknownStart = event.startedAt === null || event.started_at === null
+                        const unknownFinish = !delayedStart && (event.completedAt === null || event.completed_at === null)
+                        const completedAt = getAgentRunCompletedAt(event)
+                        let recoveredStart = startedAt
+                        if (recoveredStart === null) {
+                            if (previous && (!unknownStart || previous.nativeStart)) recoveredStart = previous.startedAt
+                            else if (!previous && !unknownStart && nextState === 'running') recoveredStart = msg.createdAt
+                        }
+                        let recoveredFinish = nextState === 'running' ? null : completedAt
+                        if (nextState !== 'running' && recoveredFinish === null) {
+                            if (!unknownFinish || previous?.nativeFinish) recoveredFinish = previous?.completedAt ?? null
+                            if (recoveredFinish === null && !unknownFinish && !previousTerminal) recoveredFinish = msg.createdAt
+                        }
+                        timing = { turnId: agentTurnId, status, nativeStart: startedAt !== null || previous?.nativeStart === true,
+                            nativeFinish: nextState !== 'running' && (completedAt !== null || previous?.nativeFinish === true),
+                            startedAt: recoveredStart, completedAt: recoveredFinish }
+                        agentRunTimingByAgentId.set(agentId, timing)
+                        applyAgentRunTiming(block, timing)
+                    }
                     patchAgentRunInput(block, {
                         agentId,
                         agentStatus: status,
-                        statusText: getEventString(event, 'statusText') ?? getEventString(event, 'status_text') ?? status,
+                        statusText: timing ? status
+                            : getEventString(event, 'statusText') ?? getEventString(event, 'status_text') ?? status,
                         ...getAgentRunDisplayPatch(event)
                     })
                     block.tool = { ...block.tool, state: nextState }
-                    if (nextState === 'running') {
+                    if (nextState === 'running' && !timing) {
                         setEarliestStartedAt(block, startedAt ?? msg.createdAt)
                     }
-                    if (nextState === 'completed' || nextState === 'error') {
+                    if (!timing && (nextState === 'completed' || nextState === 'error')) {
                         setEarliestStartedAt(block, startedAt)
-                        block.tool = { ...block.tool, completedAt: getAgentRunCompletedAt(event) ?? msg.createdAt }
+                        // An explicit unknown finish (history replay) restores
+                        // status without turning delivery time into runtime.
+                        const fallback = event.completedAt === null || event.completed_at === null
+                            ? block.tool.completedAt : msg.createdAt
+                        block.tool = { ...block.tool, completedAt: getAgentRunCompletedAt(event) ?? fallback }
                     }
                     if ('result' in event) {
                         block.tool = { ...block.tool, result: event.result }
@@ -791,7 +862,8 @@ export function reduceTimeline(
                     refreshAgentRunChildren(traceCardId)
                     if (traceBlock.tool.state !== 'completed' && traceBlock.tool.state !== 'error') {
                         traceBlock.tool.state = 'running'
-                        setEarliestStartedAt(traceBlock, startedAt ?? msg.createdAt)
+                        if (timing) applyAgentRunTiming(traceBlock, timing)
+                        else setEarliestStartedAt(traceBlock, startedAt ?? msg.createdAt)
                     }
                     continue
                 }
@@ -1207,5 +1279,6 @@ export function reduceTimeline(
         }
     }
 
+    flushPendingAgySummary()
     return { blocks: mergeCliOutputBlocks(blocks), toolBlocksById, hasReadyEvent }
 }

@@ -4,7 +4,7 @@ import { Activity } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Machine } from '@hapi/protocol'
 import { MachineHealthTooltipBody } from '@/components/MachineHealthIndicator'
-import { presentMachineHealth, type MachineHealthTone } from '@/lib/machineHealth'
+import { formatMachineHealthInline, presentMachineHealth, type MachineHealthTone } from '@/lib/machineHealth'
 
 export function MachineHealth({
   machines,
@@ -84,8 +84,8 @@ export function MachineHealth({
     (single
       ? !single.machine.active
         ? t('Offline')
-        : single.presentation?.metrics.length
-          ? single.presentation.metrics.map((metric) => `${metric.shortLabel} ${metric.percent}%`).join(' · ')
+        : single.presentation && (single.presentation.metrics.length || single.presentation.disk)
+          ? formatMachineHealthInline(single.presentation, t('Disk'))
           : t('Metrics unavailable')
       : t('Machines ({{count}})', { count: entries.length }))
   const tones = entries.map((entry) => entry.presentation?.overallTone ?? 'unknown')

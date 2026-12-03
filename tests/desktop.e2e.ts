@@ -273,7 +273,7 @@ test('machine health shows live capacity and clears readings when the runner goe
   await expect(panel).toBeVisible()
   await expect(panel).toContainText('linux-dev-01')
   await expect(panel).toContainText('健康 — 还可运行更多代理')
-  await expect(panel).toContainText('2.4/8')
+  await expect(panel).toContainText('2.4 / 8 核')
   await expect(panel).toContainText('1d 1h')
   machine.health = {
     ...machine.health,

@@ -52,7 +52,10 @@ function view(props: Partial<Parameters<typeof MachineHealth>[0]> = {}) {
       value={{
         locale: 'en',
         setLocale: () => {},
-        t: (key) => (en as Record<string, string>)[key] ?? key,
+        t: (key, params) =>
+          ((en as Record<string, string>)[key] ?? key).replace(/\{(\w+)\}/g, (match, name) =>
+            String(params?.[name] ?? match),
+          ),
       }}
     >
       <MachineHealth
@@ -104,7 +107,7 @@ describe('desktop machine health', () => {
     const panel = page.getByRole('tooltip', { name: 'System health' })
     expect(panel).toHaveTextContent('build-host')
     expect(panel).toHaveTextContent('Healthy — room for more agents')
-    expect(panel).toHaveTextContent('2.4/8')
+    expect(panel).toHaveTextContent('2.4 / 8 CPU')
     expect(panel).toHaveTextContent('1d 1h')
   })
 

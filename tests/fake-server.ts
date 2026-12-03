@@ -72,6 +72,7 @@ export function fixtureCodexEvent(
 }
 
 export class FixtureHub {
+  followUpDefault: 'queue' | 'steer' | undefined
   agentConfig = new AgentConfigFixture()
   inputTranslation = new InputTranslationFixture()
   sessions = new Map([
@@ -205,6 +206,7 @@ export class FixtureHub {
   failMachines = false
   failDelete = false
   failArchive = false
+  archiveFailures = new Set<string>()
   emitArchiveEvents = true
   emitDeleteEvents = true
   machines = [
@@ -298,6 +300,13 @@ export class FixtureHub {
       return
     }
     if (await this.agentConfig.handle(url, reply, this.hermesAvailable)) return
+    if (path === '/api/hub-settings' && this.followUpDefault) {
+      reply({
+        followUpDefault: this.followUpDefault,
+        translateInputByDefault: this.inputTranslation.defaultEnabled,
+      })
+      return
+    }
     if (
       await this.inputTranslation.handle({
         path,
@@ -860,7 +869,9 @@ export class FixtureHub {
           reply({ error: 'Wrong attachment session' }, 400)
           return
         }
-        const pendingSteer = body.deliveryMode === 'steer' && this.steerOutcome === 'pending'
+        const resolvedDeliveryMode =
+          body.deliveryMode === 'default' ? (this.followUpDefault ?? 'queue') : body.deliveryMode
+        const pendingSteer = resolvedDeliveryMode === 'steer' && this.steerOutcome === 'pending'
         const translated = this.inputTranslation.message(session, String(body.text))
         const message = {
           ...fixtureMessage(
@@ -872,11 +883,11 @@ export class FixtureHub {
           content: {
             role: 'user',
             content: { type: 'text', text: translated.text, ...(attachments ? { attachments } : {}) },
-            meta: { deliveryMode: body.deliveryMode === 'steer' ? 'steer' : 'queue', ...translated.meta },
+            meta: { deliveryMode: resolvedDeliveryMode === 'steer' ? 'steer' : 'queue', ...translated.meta },
           },
           localId: String(body.localId),
           invokedAt:
-            futureScheduled || pendingSteer || (this.holdMessages && body.deliveryMode !== 'steer')
+            futureScheduled || pendingSteer || (this.holdMessages && resolvedDeliveryMode !== 'steer')
               ? null
               : Date.now(),
           scheduledAt,
@@ -995,7 +1006,7 @@ export class FixtureHub {
       return
     }
     if (action === '/abort' || action === '/archive') {
-      if (action === '/archive' && this.failArchive) {
+      if (action === '/archive' && (this.failArchive || this.archiveFailures.has(id))) {
         reply({ error: 'Fixture archive failed' }, 500)
         return
       }

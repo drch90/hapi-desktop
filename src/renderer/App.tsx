@@ -20,22 +20,19 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Bell,
-  Pin,
   X,
   ArrowRightLeft,
   MessageSquare,
   Radio,
   CheckCircle2,
 } from 'lucide-react'
-import { getFlavorLabel, type SessionSummary } from '@hapi/protocol'
-import { AgentFlavorIcon } from '@/components/AgentFlavorIcon'
+import type { SessionSummary } from '@hapi/protocol'
 import { I18nContext } from '@/lib/i18n-context'
 import { en, zhCN } from '@/lib/locales'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { forgetQueueEdit } from './lib/queueEdit'
-import { selectSessionList, sessionGroupKey } from './lib/sessionList'
-import { hasForegroundWork } from './lib/sessionActivity'
+import { selectSessionList, listedGroupSessions, findSessionListLocation } from './lib/sessionList'
+import { collectGroupMembers } from '@/lib/sessionGroups'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { classifySessionAttention } from '@/lib/sessionAttention'
 import {
@@ -79,8 +76,8 @@ import { forgetAttachmentDraft } from './lib/useAttachments'
 import { SessionListActions } from './components/SessionListActions'
 import { ResizeHandle } from './components/ResizeHandle'
 import { SessionWorkspaceGroup } from './components/SessionWorkspaceGroup'
-import { SessionActivityTime } from './components/SessionActivityTime'
-import { SessionScheduledIndicator } from './components/SessionScheduledIndicator'
+import { SessionPeerGroup } from './components/session-groups/SessionPeerGroup'
+import { DissolveSessionGroup } from './components/session-groups/DissolveSessionGroup'
 import { SessionSearch, type SessionSearchHandle } from './components/SessionSearch'
 import { MachineHealth } from './components/MachineHealth'
 import { UsageDialog } from './components/Usage'
@@ -121,6 +118,9 @@ const desktopWebLabels: Record<string, string> = {
   'machine.health.status.unknown': 'Metrics unavailable',
   'machine.health.metric.cpu': 'CPU usage',
   'machine.health.metric.ram': 'Memory usage',
+  'machine.health.metric.disk': 'Disk',
+  'machine.health.tooltip.diskDetail': '{{used}} / {{total}} · {{available}} available',
+  'machine.health.tooltip.loadValue': '{{load}} / {{cores}} CPU',
   'machine.health.tooltip.loadShort': 'Load (1m)',
   'machine.health.tooltip.uptimeShort': 'Uptime',
   'machine.health.tooltip.hint': 'Updated every ~20s from the runner on this machine',
@@ -177,7 +177,7 @@ export function App() {
       setLocale: () => {},
       t: (key: string, params?: Record<string, string | number>) =>
         desktopWebLabels[key]
-          ? t(desktopWebLabels[key], { lng: settings?.locale })
+          ? t(desktopWebLabels[key], { ...params, lng: settings?.locale })
           : ((dict as Record<string, string>)[key] ?? (en as Record<string, string>)[key] ?? key).replace(
               /\{(\w+)\}/g,
               (match, key: string) => String(params?.[key] ?? match),
@@ -342,17 +342,6 @@ function ConnectScreen({ bootstrap, connection }: { bootstrap: Bootstrap; connec
         </div>
       </section>
     </main>
-  )
-}
-
-export function sessionTitle(session?: Pick<SessionSummary, 'id' | 'metadata'>) {
-  return (
-    session?.metadata?.name ||
-    session?.metadata?.summary?.text ||
-    session?.metadata?.promptTitle ||
-    session?.metadata?.path?.split('/').filter(Boolean).pop() ||
-    session?.id.slice(0, 8) ||
-    'HAPI'
   )
 }
 
@@ -683,6 +672,8 @@ function Workbench({
       void window.desktop.setVisibleSessions([])
     }
   }, [visibleIds.join('|')])
+  const groupMembers = useMemo(() => collectGroupMembers(sessions.data ?? []), [sessions.data])
+  const [dissolvingGroup, setDissolvingGroup] = useState<SessionSummary | null>(null)
   const sections = useMemo(
     () =>
       selectSessionList({
@@ -715,32 +706,20 @@ function Workbench({
     if (!row) return
     // Only explicit location changes filters, and only if they hide the target.
     // Opening the tab marks it read, so an unread-only list must also be cleared.
-    if (
-      unreadOnly ||
-      !sections.some((section) =>
-        section.groups.some(([, group]) => group.sessions.some((row) => row.id === id)),
-      )
-    ) {
+    if (unreadOnly || !findSessionListLocation(sections, id)) {
       setSearch('')
       setMachineFilter('')
       setUnreadOnly(false)
     }
     rawDispatch({ type: 'sidebar', collapsed: false })
-    if (!row.active && !row.globalPinned)
-      rawDispatch({ type: 'set-history-groups', keys: [sessionGroupKey(row)], collapsed: false })
     setLocateTarget(id)
   }
   useEffect(() => {
     if (!locateTarget) return
     if (activeId === locateTarget && !workspace.sidebarCollapsed) {
-      const row = sessions.data?.find((row) => row.id === locateTarget)
-      if (
-        row &&
-        !row.active &&
-        !row.globalPinned &&
-        !workspace.expandedHistoryGroups.includes(sessionGroupKey(row))
-      ) {
-        rawDispatch({ type: 'set-history-groups', keys: [sessionGroupKey(row)], collapsed: false })
+      const location = findSessionListLocation(sections, locateTarget)
+      if (location?.section === 'history' && !workspace.expandedHistoryGroups.includes(location.key)) {
+        rawDispatch({ type: 'set-history-groups', keys: [location.key], collapsed: false })
         return
       }
       // Wait for the expanded group and any cleared filters to reach the DOM.
@@ -910,7 +889,12 @@ function Workbench({
               {section.title && (
                 <h2>
                   {t(section.title)}{' '}
-                  <span>{section.groups.reduce((count, [, group]) => count + group.sessions.length, 0)}</span>
+                  <span>
+                    {section.groups.reduce(
+                      (count, [, group]) => count + listedGroupSessions(group).length,
+                      0,
+                    )}
+                  </span>
                 </h2>
               )}
               {section.groups.map(([key, group]) => {
@@ -921,7 +905,7 @@ function Workbench({
                   group.workspaceKey,
                   section.key === 'history' &&
                     bootstrap.settings.collapseHistoryByDefault &&
-                    !group.sessions.some((row) => row.pinned),
+                    !listedGroupSessions(group).some((row) => row.pinned),
                 )
                 return (
                   <SessionWorkspaceGroup
@@ -938,7 +922,7 @@ function Workbench({
                       if (group.machineId && group.hasDirectory)
                         setNewSession({ machineId: group.machineId, directory: group.path })
                     }}
-                    count={group.sessions.length}
+                    count={listedGroupSessions(group).length}
                     filtering={Boolean(search.trim())}
                     showHeading={section.key === 'history'}
                     collapsible={section.key === 'history'}
@@ -958,99 +942,26 @@ function Workbench({
                       dispatch({ type: 'set-history-groups', keys: groupKeys, collapsed })
                     }
                   >
-                    {group.sessions.map((row) => {
-                      const unread = unreadIds.has(row.id)
-                      const foregroundWork = hasForegroundWork(row)
-                      const status = !row.active
-                        ? 'history'
-                        : row.pendingRequestsCount
-                          ? 'pending'
-                          : foregroundWork
-                            ? 'thinking'
-                            : row.backgroundTaskCount
-                              ? 'background'
-                              : 'ready'
-                      return (
-                        <button
-                          key={row.id}
-                          data-testid={`session-${row.id}`}
-                          data-session-id={row.id}
-                          data-status={status}
-                          title={row.metadata?.path}
-                          className={`session-row ${activeId === row.id ? 'selected' : ''} ${unread ? 'unread' : ''}`}
-                          onClick={() => openListedSession(row.id)}
-                          onDoubleClick={() => dispatch({ type: 'open', id: row.id, preview: false })}
-                          onContextMenu={(event) => {
-                            event.preventDefault()
-                            setSessionMenu({ id: row.id, point: { x: event.clientX, y: event.clientY } })
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-                              event.preventDefault()
-                              const rect = event.currentTarget.getBoundingClientRect()
-                              setSessionMenu({ id: row.id, point: { x: rect.left + 20, y: rect.bottom } })
-                            }
-                          }}
-                        >
-                          {status === 'ready' ? (
-                            <CheckCircle2 size={14} className="session-ready-icon" aria-hidden="true" />
-                          ) : (
-                            <span
-                              className={`status-dot ${row.pendingRequestsCount ? 'pending' : foregroundWork ? 'thinking' : row.active ? 'online' : ''}`}
-                            />
-                          )}
-                          <span className="session-copy">
-                            <span className="session-heading">
-                              <span className="session-name">
-                                {(row.pinned || row.globalPinned) && (
-                                  <Pin
-                                    size={12}
-                                    className="session-pin"
-                                    aria-label={t(row.globalPinned ? 'Global pins' : 'Project pins')}
-                                  />
-                                )}
-                                {sessionTitle(row)}
-                              </span>
-                              <SessionScheduledIndicator
-                                count={row.futureScheduledMessageCount}
-                                nextScheduledAt={row.nextScheduledAt}
-                              />
-                              {row.active && <SessionActivityTime updatedAt={row.updatedAt} />}
-                            </span>
-                            <small className="session-summary">
-                              <span
-                                className="session-agent"
-                                role="img"
-                                aria-label={getFlavorLabel(row.metadata?.flavor)}
-                                title={getFlavorLabel(row.metadata?.flavor)}
-                              >
-                                <AgentFlavorIcon
-                                  flavor={row.metadata?.flavor}
-                                  className="session-agent-icon"
-                                />
-                              </span>
-                              <strong className="session-status">
-                                {t(
-                                  status === 'pending'
-                                    ? 'Pending'
-                                    : status === 'thinking'
-                                      ? 'Thinking'
-                                      : status === 'ready'
-                                        ? 'Ready'
-                                        : status === 'background'
-                                          ? 'Running in background'
-                                          : 'History',
-                                )}
-                              </strong>
-                            </small>
-                          </span>
-                          {row.pendingRequestsCount > 0 && (
-                            <span className="count">{row.pendingRequestsCount}</span>
-                          )}
-                          {unread && <Badge className="session-unread-badge">{t('New activity')}</Badge>}
-                        </button>
-                      )
-                    })}
+                    {group.sessions.map((row) => (
+                      <SessionPeerGroup
+                        key={`${scope}:${row.id}`}
+                        leader={row}
+                        members={group.membersByLeader.get(row.id) ?? []}
+                        allMembers={groupMembers.get(row.id) ?? []}
+                        activeId={activeId}
+                        unreadIds={unreadIds}
+                        actions={{
+                          open: openListedSession,
+                          keepOpen: (id) => dispatch({ type: 'open', id, preview: false }),
+                          menu: (id, point) => setSessionMenu({ id, point }),
+                        }}
+                        filtering={Boolean(search.trim() || machineFilter || unreadOnly)}
+                        locateTarget={locateTarget}
+                        scope={scope}
+                        connected={connection.status === 'connected'}
+                        onDissolve={setDissolvingGroup}
+                      />
+                    ))}
                   </SessionWorkspaceGroup>
                 )
               })}
@@ -1227,6 +1138,17 @@ function Workbench({
           )}
         </div>
       </section>
+      {dissolvingGroup && (
+        <DissolveSessionGroup
+          key={`${scope}:${dissolvingGroup.id}`}
+          leader={byId.get(dissolvingGroup.id) ?? dissolvingGroup}
+          members={groupMembers.get(dissolvingGroup.id) ?? []}
+          scope={scope}
+          connected={connection.status === 'connected'}
+          onArchived={sessionArchived}
+          onClose={() => setDissolvingGroup(null)}
+        />
+      )}
       {sessionMenu && byId.get(sessionMenu.id) && (
         <SessionListActions
           key={`${sessionMenu.id}:${sessionMenu.point.x}:${sessionMenu.point.y}`}

@@ -1,5 +1,6 @@
 import type { SessionSummary } from '@hapi/protocol'
 import { buildSessionSearchScoreIndex, compareSessionsBySearchRelevance } from '@/lib/sessionListSearch'
+import { layoutSessionGroups } from '@/lib/sessionGroups'
 import type { Settings } from '../../shared/bridge'
 import { hasForegroundWork } from './sessionActivity'
 
@@ -14,10 +15,25 @@ export type SessionGroup = [
     hasDirectory: boolean
     workspaceKey: string
     sessions: SessionSummary[]
+    membersByLeader: ReadonlyMap<string, SessionSummary[]>
   },
 ]
 export type SessionSection = { key: string; title: string | null; groups: SessionGroup[] }
 type Machine = { id: string; metadata?: { displayName?: string; host?: string } | null }
+
+export function listedGroupSessions(group: SessionGroup[1]): SessionSummary[] {
+  return group.sessions.flatMap((session) => [session, ...(group.membersByLeader.get(session.id) ?? [])])
+}
+
+export function findSessionListLocation(sections: SessionSection[], id: string) {
+  for (const section of sections) {
+    for (const [key, group] of section.groups) {
+      if (listedGroupSessions(group).some((session) => session.id === id))
+        return { section: section.key, key }
+    }
+  }
+  return undefined
+}
 
 export function sessionWorkspaceKey(session: Pick<SessionSummary, 'metadata'>): string {
   const path = session.metadata?.path?.trim() ? session.metadata.path : '—'
@@ -57,7 +73,7 @@ export function selectSessionList(options: {
   const searchIndex = buildSessionSearchScoreIndex(options.sessions, query, machineLabel)
   const compare = (a: SessionSummary, b: SessionSummary) =>
     query ? compareSessionsBySearchRelevance(a, b, searchIndex) : b.updatedAt - a.updatedAt
-  const rows = options.sessions
+  const visible = options.sessions
     .filter((row) => {
       if (options.machine && (row.metadata?.machineId ?? '__unknown__') !== options.machine) return false
       if (options.unreadOnly && row.updatedAt <= (options.lastSeen[`${options.scope}:${row.id}`] ?? 0))
@@ -65,6 +81,15 @@ export function selectSessionList(options: {
       return !query || searchIndex.matchedIds.has(row.id)
     })
     .sort(compare)
+  const { topLevel: rows, membersByLeader } = layoutSessionGroups(options.sessions, visible)
+  const sectionKey = (row: SessionSummary) => {
+    if (row.globalPinned) return 'global-pinned'
+    const group = [row, ...(membersByLeader.get(row.id) ?? [])]
+    if (group.some((session) => sessionSectionKey(session) === 'thinking')) return 'thinking'
+    return group.some((session) => session.active) ? 'active' : 'history'
+  }
+  const pinned = (row: SessionSummary) =>
+    Boolean(row.pinned || membersByLeader.get(row.id)?.some((member) => member.pinned))
   const group = (sessions: SessionSummary[]): SessionGroup[] => {
     const groups = new Map<string, SessionGroup[1]>()
     for (const row of sessions) {
@@ -79,16 +104,15 @@ export function selectSessionList(options: {
           hasDirectory: path !== '—',
           workspaceKey: sessionWorkspaceKey(row),
           sessions: [],
+          membersByLeader,
         })
       groups.get(key)!.sessions.push(row)
     }
     for (const workspace of groups.values()) {
-      workspace.sessions.sort(
-        (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || compare(a, b),
-      )
+      workspace.sessions.sort((a, b) => Number(pinned(b)) - Number(pinned(a)) || compare(a, b))
     }
     return [...groups.entries()].sort(([aKey, a], [bKey, b]) => {
-      const pins = Number(b.sessions.some((row) => row.pinned)) - Number(a.sessions.some((row) => row.pinned))
+      const pins = Number(b.sessions.some(pinned)) - Number(a.sessions.some(pinned))
       // Search keeps relevance order; recent order already comes from the first row.
       if (pins || query || options.workspaceGroupSort === 'recent') return pins
       const direction = options.workspaceGroupSort === 'path-desc' ? -1 : 1
@@ -113,9 +137,8 @@ export function selectSessionList(options: {
               path: '',
               hasDirectory: false,
               workspaceKey: key,
-              sessions: [...sessions].sort(
-                (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || compare(a, b),
-              ),
+              membersByLeader,
+              sessions: [...sessions].sort((a, b) => Number(pinned(b)) - Number(pinned(a)) || compare(a, b)),
             },
           ],
         ]
@@ -137,10 +160,10 @@ export function selectSessionList(options: {
       ...section,
       groups:
         section.key === 'history'
-          ? group(rows.filter((row) => sessionSectionKey(row) === section.key))
+          ? group(rows.filter((row) => sectionKey(row) === section.key))
           : flat(
               section.key,
-              rows.filter((row) => sessionSectionKey(row) === section.key),
+              rows.filter((row) => sectionKey(row) === section.key),
             ),
     })),
   ]

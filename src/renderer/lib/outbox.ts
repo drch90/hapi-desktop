@@ -12,7 +12,7 @@ export const attemptSchema = z.object({
   status: z.enum(['unconfirmed', 'absent', 'indeterminate']),
   attachments: z.array(AttachmentMetadataSchema).optional(),
   scheduledAt: z.number().optional(),
-  deliveryMode: z.enum(['queue', 'steer']).optional(),
+  deliveryMode: z.enum(['queue', 'steer', 'default']).optional(),
   draftRevision: z.string().optional(),
 })
 export type SendAttempt = z.infer<typeof attemptSchema>

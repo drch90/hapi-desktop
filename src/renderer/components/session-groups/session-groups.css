@@ -1,0 +1,42 @@
+.session-peer-group {
+  min-width: 0;
+}
+.session-peer-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 22px;
+}
+.session-peer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  padding: 4px 0;
+  color: var(--desk-muted);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.session-peer-toggle svg {
+  flex-shrink: 0;
+}
+.session-peer-toggle .collapsed {
+  transform: rotate(-90deg);
+}
+.session-peer-status {
+  margin: 0;
+  padding: 0 12px 4px 26px;
+  color: var(--desk-muted);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+.session-peer-members {
+  margin: 0 0 6px 12px;
+  border-left: 1px solid var(--desk-border);
+  padding-left: 3px;
+}
+.session-peer-group button:focus-visible {
+  outline: 2px solid var(--app-link);
+  outline-offset: -2px;
+}

@@ -159,6 +159,7 @@ export class ApiClient {
     private readonly baseUrl: string | null
     private readonly getToken: (() => string | null) | null
     private readonly onUnauthorized: (() => Promise<string | null>) | null
+    private followUpDefaultSupport: Promise<boolean> | null = null
 
     constructor(token: string, options?: ApiClientOptions) {
         this.transport = options?.transport
@@ -542,8 +543,9 @@ export class ApiClient {
         localId?: string | null,
         attachments?: AttachmentMetadata[],
         scheduledAt?: number | null,
-        deliveryMode?: MessageDeliveryMode,
+        deliveryMode?: MessageDeliveryMode | 'default',
     ): Promise<void> {
+        const resolvedDeliveryMode = await this.resolveSendDeliveryMode(deliveryMode, scheduledAt)
         await this.request(`/api/sessions/${encodeURIComponent(sessionId)}/messages`, {
             method: 'POST',
             body: JSON.stringify({
@@ -551,9 +553,36 @@ export class ApiClient {
                 localId: localId ?? undefined,
                 attachments: attachments ?? undefined,
                 scheduledAt: scheduledAt ?? undefined,
-                deliveryMode: deliveryMode ?? undefined,
+                deliveryMode: resolvedDeliveryMode,
             })
         })
+    }
+
+    /** Resolve before persisting a desktop send receipt, including the old-Hub queue fallback. */
+    async resolveSendDeliveryMode(
+        deliveryMode: MessageDeliveryMode | 'default' = 'default',
+        scheduledAt?: number | null,
+    ): Promise<MessageDeliveryMode | 'default'> {
+        if (scheduledAt != null) return 'queue'
+        if (deliveryMode !== 'default') return deliveryMode
+        return await this.hubSupportsFollowUpDefault() ? 'default' : 'queue'
+    }
+
+    private hubSupportsFollowUpDefault(): Promise<boolean> {
+        if (this.followUpDefaultSupport) return this.followUpDefaultSupport
+        const probe: Promise<boolean> = this.request<unknown>('/api/hub-settings')
+            .then((settings) => {
+                // Only a valid advertised preference grants the new wire value.
+                if (!settings || typeof settings !== 'object' || !('followUpDefault' in settings)) return false
+                return settings.followUpDefault === 'queue' || settings.followUpDefault === 'steer'
+            })
+            .catch(() => {
+                // Preserve legacy queue behavior for this send; retry discovery next time.
+                this.followUpDefaultSupport = null
+                return false
+            })
+        this.followUpDefaultSupport = probe
+        return probe
     }
 
     async getQueuedState(sessionId: string, localIds: string[]): Promise<QueuedStateResponse> {

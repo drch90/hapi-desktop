@@ -208,6 +208,7 @@ export function AskUserQuestionFooter(props: {
 
     const validateQuestion = (idx: number): string[] | null => {
         if (questions.length === 0) {
+            if (useStableQuestionIds) return null
             const text = fallbackText.trim()
             return text.length > 0 ? [text] : null
         }
@@ -392,7 +393,7 @@ export function AskUserQuestionFooter(props: {
                 </div>
             ) : null}
 
-            {questions.length === 0 ? (
+            {questions.length === 0 ? (useStableQuestionIds ? null :
                 <div className={cn('mt-3', props.scrollable && 'min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]')}>
                     <div className="text-sm text-[var(--app-hint)]">
                         {t('tool.askUserQuestion.fallback')}

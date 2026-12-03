@@ -342,6 +342,40 @@ describe('Hub API authentication and delivery', () => {
 })
 
 describe('global SSE recovery', () => {
+  it('forwards modern runner disk readings without triggering a resync', async () => {
+    const { fake, events } = await connected()
+    const before = events.filter((event) => event.type === 'resync').length
+    const machine = {
+      id: 'runner',
+      namespace: 'test',
+      seq: 1,
+      createdAt: 1,
+      updatedAt: 2,
+      active: true,
+      activeAt: 2,
+      metadata: null,
+      metadataVersion: 0,
+      runnerState: null,
+      runnerStateVersion: 0,
+      health: {
+        collectedAt: 2,
+        cpuPercent: 24,
+        diskTotalBytes: 2000,
+        diskUsedBytes: 1500,
+        diskAvailableBytes: 400,
+      },
+    }
+    fake.frame({ type: 'machine-updated', machineId: machine.id, data: machine }, 'cursor-disk')
+    await vi.waitFor(() =>
+      expect(events).toContainEqual({
+        type: 'sync',
+        event: { type: 'machine-updated', machineId: machine.id, data: machine },
+        replay: false,
+      }),
+    )
+    expect(events.filter((event) => event.type === 'resync')).toHaveLength(before)
+  })
+
   it('accepts v0.36.7 work and multi-job updates without requesting a global resync', async () => {
     const { fake, events } = await connected()
     const before = events.filter((event) => event.type === 'resync').length
